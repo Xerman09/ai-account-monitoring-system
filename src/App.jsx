@@ -28,31 +28,32 @@ import AccountModal from './components/AccountModal.jsx';
 import LogUsageModal from './components/LogUsageModal.jsx';
 import ImportExportModal from './components/ImportExportModal.jsx';
 import ProxyGuideTab from './components/ProxyGuideTab.jsx';
+import ConfirmModal from './components/ConfirmModal.jsx';
 
 const STATUS_META = {
   active: {
     label: 'Active',
-    badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    badge: 'bg-emerald-500/15 text-emerald-300',
     icon: CheckCircle2,
   },
   cooldown: {
     label: 'Cooldown',
-    badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    badge: 'bg-amber-500/15 text-amber-300',
     icon: Clock,
   },
   exhausted: {
     label: 'Exhausted',
-    badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    badge: 'bg-rose-500/15 text-rose-300',
     icon: AlertTriangle,
   },
   paused: {
     label: 'Paused',
-    badge: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+    badge: 'bg-slate-700/80 text-slate-300',
     icon: PauseCircle,
   },
   expired: {
     label: 'Expired',
-    badge: 'bg-rose-900/40 text-rose-300 border-rose-700/40',
+    badge: 'bg-rose-900/50 text-rose-200',
     icon: XCircle,
   },
 };
@@ -62,6 +63,9 @@ function getRemainingBarColor(remainingPct) {
   if (remainingPct >= 15) return 'bg-amber-500';
   return 'bg-rose-500';
 }
+
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950';
 
 export default function App() {
   const [summary, setSummary] = useState(null);
@@ -84,6 +88,8 @@ export default function App() {
   const [loggingAccount, setLoggingAccount] = useState(null);
   const [logDefaultCooldown, setLogDefaultCooldown] = useState(false);
   const [showImportExport, setShowImportExport] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
   const [checkingId, setCheckingId] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -174,11 +180,19 @@ export default function App() {
     await fetchAll(true);
   };
 
-  const handleDeleteAccount = async (acc) => {
-    if (!window.confirm(`Delete "${acc.label}" and all its usage logs?`)) return;
-    await api.deleteAccount(acc.id);
-    showToast(`Deleted "${acc.label}"`, 'info');
-    await fetchAll(true);
+  const handleConfirmDelete = async () => {
+    if (!deletingAccount) return;
+    setDeletingBusy(true);
+    try {
+      await api.deleteAccount(deletingAccount.id);
+      showToast(`Deleted "${deletingAccount.label}"`, 'info');
+      setDeletingAccount(null);
+      await fetchAll(true);
+    } catch (err) {
+      showToast(err.message || 'Failed to delete account', 'error');
+    } finally {
+      setDeletingBusy(false);
+    }
   };
 
   const handleLogUsage = async (id, payload) => {
@@ -270,48 +284,55 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/20">
+      {/* Compact Single-Row Sticky Navbar */}
+      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/20">
               <Sparkles className="h-5 w-5 text-white" />
             </div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight text-white">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
                 Gemini AI Pro Monitor
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="hidden sm:block text-xs text-slate-400 truncate">
                 Unified multi-account token, quota, cooldown &amp; API proxy hub
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={() => fetchAll(true)}
+              aria-label="Refresh dashboard data"
               title="Refresh data"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 hover:border-slate-700 hover:text-white transition"
+              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800 hover:text-white transition ${FOCUS_RING}`}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Refresh</span>
+              <RefreshCw className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden md:inline">Refresh</span>
             </button>
             <button
+              type="button"
               onClick={() => setShowImportExport(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 hover:border-slate-700 hover:text-white transition"
+              aria-label="Import or export accounts"
+              title="Import / Export"
+              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800 hover:text-white transition ${FOCUS_RING}`}
             >
-              <Upload className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Import / Export</span>
+              <Upload className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <span className="hidden md:inline">Import / Export</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 setEditingAccount(null);
                 setShowAddModal(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 transition"
+              className={`inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 sm:px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 transition ${FOCUS_RING}`}
             >
               <Plus className="h-4 w-4" />
-              Add Account
+              <span>Add</span>
+              <span className="hidden sm:inline">Account</span>
             </button>
           </div>
         </div>
@@ -326,8 +347,8 @@ export default function App() {
 
         {/* KPI Cards */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4">
+            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
               <span>Accounts Fleet</span>
               <Activity className="h-4 w-4 text-indigo-400" />
             </div>
@@ -337,17 +358,17 @@ export default function App() {
                 {summary?.counts.active ?? 0} ready
               </span>
             </div>
-            <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-400">
+            <div className="mt-auto pt-3 flex flex-wrap gap-2 text-xs text-slate-400">
               <span className="text-amber-300">{summary?.counts.cooldown ?? 0} cooldown</span>
               <span>•</span>
               <span className="text-rose-300">{summary?.counts.exhausted ?? 0} exhausted</span>
               <span>•</span>
-              <span className="text-indigo-300">{summary?.counts.with_api_key ?? 0} API keys</span>
+              <span className="text-indigo-300">{summary?.counts.with_api_key ?? 0} API</span>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4">
+            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
               <span>Active Remaining Tokens</span>
               <Zap className="h-4 w-4 text-emerald-400" />
             </div>
@@ -359,23 +380,25 @@ export default function App() {
                 / {formatTokens(summary?.tokens.total_limit ?? 0)}
               </span>
             </div>
-            <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-              <div
-                className={`h-full rounded-full transition-all ${getRemainingBarColor(
-                  summary?.tokens.overall_remaining_percent ?? 0
-                )}`}
-                style={{
-                  width: `${Math.min(100, summary?.tokens.overall_remaining_percent ?? 0)}%`,
-                }}
-              />
+            <div className="mt-auto pt-3 space-y-1.5">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className={`h-full rounded-full transition-all ${getRemainingBarColor(
+                    summary?.tokens.overall_remaining_percent ?? 0
+                  )}`}
+                  style={{
+                    width: `${Math.min(100, summary?.tokens.overall_remaining_percent ?? 0)}%`,
+                  }}
+                />
+              </div>
+              <p className="text-xs text-slate-400">
+                {summary?.tokens.overall_remaining_percent ?? 0}% of total fleet budget available
+              </p>
             </div>
-            <p className="mt-1.5 text-[11px] text-slate-400">
-              {summary?.tokens.overall_remaining_percent ?? 0}% of total fleet budget available
-            </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4">
+            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
               <span>Logged Today</span>
               <Terminal className="h-4 w-4 text-violet-400" />
             </div>
@@ -385,13 +408,13 @@ export default function App() {
               </span>
               <span className="text-xs text-slate-400">tokens</span>
             </div>
-            <p className="mt-2 text-[11px] text-slate-400">
+            <p className="mt-auto pt-3 text-xs text-slate-400">
               {summary?.tokens.requests_today ?? 0} tracked requests today (manual + proxy)
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4">
+            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
               <span>Monthly Spend &amp; Renewals</span>
               <DollarSign className="h-4 w-4 text-amber-400" />
             </div>
@@ -401,7 +424,7 @@ export default function App() {
               </span>
               <span className="text-xs text-slate-400">/mo</span>
             </div>
-            <p className="mt-2 text-[11px] text-slate-400">
+            <p className="mt-auto pt-3 text-xs text-slate-400">
               {summary?.upcoming_renewals?.length ? (
                 <span className="text-amber-300 font-medium">
                   {summary.upcoming_renewals.length} renewal(s) within 7 days
@@ -415,23 +438,23 @@ export default function App() {
 
         {/* Best Available Account Banner */}
         {summary?.best_available && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-slate-900/80 to-indigo-500/10 px-5 py-3.5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
-              <div className="text-sm">
-                <span className="text-slate-400">Best account to use right now: </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-slate-900/90 to-indigo-500/10 px-5 py-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
+              <div className="text-sm min-w-0">
+                <span className="text-slate-300">Best account to use right now: </span>
                 <strong className="text-white">{summary.best_available.label}</strong>
                 {summary.best_available.email && (
                   <span className="text-slate-400 ml-1.5">({summary.best_available.email})</span>
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 font-semibold text-emerald-300">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full bg-emerald-500/15 px-3 py-1 font-semibold text-emerald-300">
                 {formatTokens(summary.best_available.tokens_remaining)} tokens remaining
               </span>
               {summary.best_available.has_api_key && (
-                <span className="rounded-lg bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-1 font-medium text-indigo-300">
+                <span className="rounded-full bg-indigo-500/15 px-3 py-1 font-medium text-indigo-300">
                   Proxy Ready
                 </span>
               )}
@@ -439,29 +462,45 @@ export default function App() {
           </div>
         )}
 
-        {/* Navigation Tabs */}
-        <div className="flex items-center justify-between border-b border-slate-800">
-          <nav className="flex gap-1">
+        {/* Crisp Single-Word Navigation Tabs */}
+        <div className="border-b border-slate-800">
+          <nav
+            aria-label="Primary sections"
+            className="flex gap-1 overflow-x-auto whitespace-nowrap -mb-px"
+          >
             {[
-              { id: 'accounts', label: `Accounts (${accounts.length})` },
-              { id: 'logs', label: `Activity Logs (${logs.length})` },
-              { id: 'proxy', label: 'Smart Proxy & Live Test' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative px-4 py-2.5 text-sm font-medium transition ${
-                  activeTab === tab.id
-                    ? 'text-white'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {tab.label}
-                {activeTab === tab.id && (
-                  <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-indigo-500" />
-                )}
-              </button>
-            ))}
+              { id: 'accounts', label: 'Accounts', count: accounts.length },
+              { id: 'logs', label: 'Activity', count: logs.length },
+              { id: 'proxy', label: 'Proxy', count: null },
+            ].map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative inline-flex min-h-[44px] items-center gap-2 px-4 py-2.5 text-sm font-medium transition ${FOCUS_RING} ${
+                    isActive ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count !== null && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        isActive
+                          ? 'bg-indigo-500/20 text-indigo-200'
+                          : 'bg-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                  {isActive && (
+                    <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-indigo-500" />
+                  )}
+                </button>
+              );
+            })}
           </nav>
         </div>
 
@@ -471,23 +510,25 @@ export default function App() {
             {/* Search & Filters */}
             <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
               <div className="relative flex-1 max-w-md">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
+                  aria-label="Search accounts"
                   placeholder="Search label, email, tag, model..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full rounded-xl border border-slate-800 bg-slate-900 pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                  className="min-h-[44px] sm:min-h-[40px] w-full rounded-xl border border-slate-700 bg-slate-900 pl-10 pr-4 py-2 text-sm text-white placeholder-slate-400 focus-visible:outline-none focus-visible:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-500/40"
                 />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-2.5 py-1.5">
+                <div className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
                   <ListFilter className="h-3.5 w-3.5 text-slate-400" />
                   <select
+                    aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="bg-transparent text-xs text-slate-200 focus:outline-none"
+                    className="bg-transparent text-xs text-slate-200 focus-visible:outline-none"
                   >
                     <option value="all" className="bg-slate-900">All Statuses</option>
                     <option value="active" className="bg-slate-900">Active</option>
@@ -498,11 +539,12 @@ export default function App() {
                   </select>
                 </div>
 
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-2.5 py-1.5">
+                <div className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
                   <select
+                    aria-label="Filter by account type"
                     value={typeFilter}
                     onChange={(e) => setTypeFilter(e.target.value)}
-                    className="bg-transparent text-xs text-slate-200 focus:outline-none"
+                    className="bg-transparent text-xs text-slate-200 focus-visible:outline-none"
                   >
                     <option value="all" className="bg-slate-900">All Types</option>
                     <option value="ai_pro" className="bg-slate-900">AI Pro Sub</option>
@@ -511,12 +553,13 @@ export default function App() {
                   </select>
                 </div>
 
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-2.5 py-1.5">
+                <div className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
                   <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
                   <select
+                    aria-label="Sort accounts"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="bg-transparent text-xs text-slate-200 focus:outline-none"
+                    className="bg-transparent text-xs text-slate-200 focus-visible:outline-none"
                   >
                     <option value="remaining_desc" className="bg-slate-900">Most Tokens Left</option>
                     <option value="remaining_asc" className="bg-slate-900">Least Tokens Left</option>
@@ -530,11 +573,11 @@ export default function App() {
 
             {/* Accounts Grid */}
             {loading ? (
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-12 text-center text-sm text-slate-400">
+              <div className="rounded-2xl border border-slate-700/80 bg-slate-900/50 p-12 text-center text-sm text-slate-400">
                 Loading accounts...
               </div>
             ) : accounts.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-12 text-center space-y-4">
+              <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 p-10 sm:p-12 text-center space-y-4">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400">
                   <Sparkles className="h-6 w-6" />
                 </div>
@@ -547,21 +590,23 @@ export default function App() {
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                   <button
+                    type="button"
                     onClick={() => setShowAddModal(true)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500"
+                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 ${FOCUS_RING}`}
                   >
                     <Plus className="h-4 w-4" /> Add First Account
                   </button>
                   <button
+                    type="button"
                     onClick={handleQuickAddSample}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
+                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 ${FOCUS_RING}`}
                   >
                     Load 3 Sample Accounts
                   </button>
                 </div>
               </div>
             ) : filteredAccounts.length === 0 ? (
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-10 text-center text-sm text-slate-400">
+              <div className="rounded-2xl border border-slate-700/80 bg-slate-900/50 p-10 text-center text-sm text-slate-400">
                 No accounts match your current filters.
               </div>
             ) : (
@@ -569,202 +614,218 @@ export default function App() {
                 {filteredAccounts.map((acc) => {
                   const statusMeta = STATUS_META[acc.status] || STATUS_META.active;
                   const StatusIcon = statusMeta.icon;
-                  const remainingPct = Math.max(0, Math.round((100 - acc.token_usage_percent) * 10) / 10);
+                  const remainingPct = Math.max(
+                    0,
+                    Math.round((100 - acc.token_usage_percent) * 10) / 10
+                  );
                   const countdown = formatCountdown(acc.quota_reset_at, nowMs);
 
                   return (
-                    <div
+                    <article
                       key={acc.id}
-                      className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between gap-4 hover:border-slate-700 transition"
+                      className="flex h-full flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-5 hover:border-slate-600 hover:bg-slate-900 transition"
                     >
-                      {/* Header row */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-base font-semibold text-white truncate">
-                              {acc.label}
-                            </h3>
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badge}`}
-                            >
-                              <StatusIcon className="h-3 w-3" />
-                              {statusMeta.label}
-                            </span>
-                            {acc.has_api_key && (
+                      {/* Top-aligned content wrapper (locks sibling card symmetry) */}
+                      <div className="space-y-4">
+                        {/* Header row */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-base font-semibold text-white truncate">
+                                {acc.label}
+                              </h3>
                               <span
-                                title={`API Key: ${acc.api_key_masked}`}
-                                className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300"
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badge}`}
                               >
-                                <KeyRound className="h-3 w-3" /> API
+                                <StatusIcon className="h-3 w-3" />
+                                {statusMeta.label}
                               </span>
-                            )}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-400">
-                            {acc.email && <span className="truncate">{acc.email}</span>}
-                            <span>•</span>
-                            <span className="text-slate-300">{acc.plan_tier}</span>
-                            <span>•</span>
-                            <span className="font-mono text-[11px] text-slate-400">
-                              {acc.preferred_model}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            onClick={() => {
-                              setEditingAccount(acc);
-                              setShowAddModal(true);
-                            }}
-                            title="Edit account"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteAccount(acc)}
-                            title="Delete account"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-300"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Token Remaining Progress */}
-                      <div className="space-y-2">
-                        <div className="flex items-end justify-between">
-                          <div>
-                            <span className="text-xs text-slate-400">Tokens Remaining</span>
-                            <div className="flex items-baseline gap-2">
-                              <span className="text-xl font-bold text-white">
-                                {formatTokens(acc.tokens_remaining)}
-                              </span>
-                              <span className="text-xs text-slate-400">
-                                / {formatTokens(acc.token_limit)} ({remainingPct}% left)
+                              {acc.has_api_key && (
+                                <span
+                                  title={`API Key: ${acc.api_key_masked}`}
+                                  className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300"
+                                >
+                                  <KeyRound className="h-3 w-3" /> API
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+                              {acc.email && <span className="truncate">{acc.email}</span>}
+                              {acc.email && <span>•</span>}
+                              <span className="text-slate-300">{acc.plan_tier}</span>
+                              <span>•</span>
+                              <span className="font-mono text-[11px] text-slate-400">
+                                {acc.preferred_model}
                               </span>
                             </div>
                           </div>
-                          <div className="text-right text-xs text-slate-400">
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingAccount(acc);
+                                setShowAddModal(true);
+                              }}
+                              aria-label={`Edit ${acc.label}`}
+                              title="Edit account"
+                              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white ${FOCUS_RING}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingAccount(acc)}
+                              aria-label={`Delete ${acc.label}`}
+                              title="Delete account"
+                              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-red-600/20 hover:text-red-300 ${FOCUS_RING}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Token Remaining Progress */}
+                        <div className="space-y-2">
+                          <div className="flex items-end justify-between gap-2">
                             <div>
-                              Requests:{' '}
-                              <span className="font-medium text-slate-200">
-                                {acc.requests_used}
-                              </span>
-                              {acc.requests_limit > 0 && ` / ${acc.requests_limit}`}
+                              <span className="text-xs text-slate-400">Tokens Remaining</span>
+                              <div className="flex items-baseline gap-2">
+                                <span className="text-xl font-bold text-white">
+                                  {formatTokens(acc.tokens_remaining)}
+                                </span>
+                                <span className="text-xs text-slate-400">
+                                  / {formatTokens(acc.token_limit)} ({remainingPct}% left)
+                                </span>
+                              </div>
                             </div>
-                            <div className="text-[11px] text-slate-500">
-                              Window: {acc.quota_window_hours}h
+                            <div className="text-right text-xs text-slate-400 shrink-0">
+                              <div>
+                                Requests:{' '}
+                                <span className="font-medium text-slate-200">
+                                  {acc.requests_used}
+                                </span>
+                                {acc.requests_limit > 0 && ` / ${acc.requests_limit}`}
+                              </div>
+                              <div className="text-xs text-slate-400">
+                                Window: {acc.quota_window_hours}h
+                              </div>
                             </div>
+                          </div>
+
+                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${getRemainingBarColor(
+                                remainingPct
+                              )}`}
+                              style={{ width: `${remainingPct}%` }}
+                            />
                           </div>
                         </div>
 
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${getRemainingBarColor(
-                              remainingPct
-                            )}`}
-                            style={{ width: `${remainingPct}%` }}
-                          />
+                        {/* Static Telemetry Metadata (flat, borderless to distinguish from buttons) */}
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          {countdown ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-1 font-mono text-amber-300">
+                              <Clock className="h-3.5 w-3.5" />
+                              Resets in {countdown}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-800/70 px-2.5 py-1 text-slate-300">
+                              <Clock className="h-3.5 w-3.5 text-slate-400" />
+                              Fresh {acc.quota_window_hours}h window
+                            </span>
+                          )}
+
+                          {acc.renewal_date && (
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 ${
+                                acc.days_until_renewal !== null && acc.days_until_renewal <= 7
+                                  ? 'bg-rose-500/15 text-rose-200'
+                                  : 'bg-slate-800/70 text-slate-300'
+                              }`}
+                            >
+                              <CalendarClock className="h-3.5 w-3.5" />
+                              Renews {acc.renewal_date}
+                              {acc.days_until_renewal !== null && ` (${acc.days_until_renewal}d)`}
+                            </span>
+                          )}
+
+                          {acc.has_api_key && acc.last_health_status !== 'untested' && (
+                            <span
+                              title={acc.last_health_message}
+                              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 ${
+                                acc.last_health_status === 'ok'
+                                  ? 'bg-emerald-500/15 text-emerald-300'
+                                  : 'bg-rose-500/15 text-rose-300'
+                              }`}
+                            >
+                              <HeartPulse className="h-3.5 w-3.5" />
+                              {acc.last_health_status === 'ok' ? 'API Healthy' : acc.last_health_status}
+                            </span>
+                          )}
+
+                          {acc.tags?.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-md bg-slate-800/60 px-2 py-0.5 text-[11px] text-slate-300"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+
+                        {acc.notes && (
+                          <p className="text-xs text-slate-300 line-clamp-2 border-t border-slate-800/80 pt-2.5">
+                            {acc.notes}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Pinned Bottom Action Bar (distinct elevated button affordances) */}
+                      <div className="mt-auto pt-4">
+                        <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLogDefaultCooldown(false);
+                              setLoggingAccount(acc);
+                            }}
+                            className={`inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 sm:py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 transition ${FOCUS_RING}`}
+                          >
+                            <Zap className="h-3.5 w-3.5" /> Log Usage
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLogDefaultCooldown(true);
+                              setLoggingAccount(acc);
+                            }}
+                            className={`inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-600/80 bg-slate-800 px-3 py-2 sm:py-1.5 text-xs font-medium text-amber-200 shadow-sm hover:border-amber-500/50 hover:bg-slate-700 transition ${FOCUS_RING}`}
+                          >
+                            <Clock className="h-3.5 w-3.5" /> Cooldown
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleResetQuota(acc)}
+                            className={`inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-600/80 bg-slate-800 px-3 py-2 sm:py-1.5 text-xs font-medium text-slate-100 shadow-sm hover:bg-slate-700 transition ${FOCUS_RING}`}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> Reset Quota
+                          </button>
+                          {acc.has_api_key && (
+                            <button
+                              type="button"
+                              onClick={() => handleHealthCheck(acc)}
+                              disabled={checkingId === acc.id}
+                              className={`inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-3 py-2 sm:py-1.5 text-xs font-medium text-emerald-200 shadow-sm hover:bg-emerald-600/30 disabled:opacity-50 transition sm:ml-auto ${FOCUS_RING}`}
+                            >
+                              <HeartPulse className="h-3.5 w-3.5" />
+                              {checkingId === acc.id ? 'Checking...' : 'Ping API'}
+                            </button>
+                          )}
                         </div>
                       </div>
-
-                      {/* Metadata chips: countdown, renewal, health, tags */}
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {countdown ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-amber-200">
-                            <Clock className="h-3.5 w-3.5" />
-                            Resets in {countdown}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-2.5 py-1 text-slate-400">
-                            <Clock className="h-3.5 w-3.5" />
-                            Fresh {acc.quota_window_hours}h window
-                          </span>
-                        )}
-
-                        {acc.renewal_date && (
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 ${
-                              acc.days_until_renewal !== null && acc.days_until_renewal <= 7
-                                ? 'border-rose-500/30 bg-rose-500/10 text-rose-200'
-                                : 'border-slate-800 bg-slate-950/60 text-slate-300'
-                            }`}
-                          >
-                            <CalendarClock className="h-3.5 w-3.5" />
-                            Renews {acc.renewal_date}
-                            {acc.days_until_renewal !== null && ` (${acc.days_until_renewal}d)`}
-                          </span>
-                        )}
-
-                        {acc.has_api_key && acc.last_health_status !== 'untested' && (
-                          <span
-                            title={acc.last_health_message}
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 ${
-                              acc.last_health_status === 'ok'
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
-                            }`}
-                          >
-                            <HeartPulse className="h-3.5 w-3.5" />
-                            {acc.last_health_status === 'ok' ? 'API Healthy' : acc.last_health_status}
-                          </span>
-                        )}
-
-                        {acc.tags?.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-md bg-slate-800/90 px-2 py-0.5 text-[11px] text-slate-300"
-                          >
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
-
-                      {acc.notes && (
-                        <p className="text-xs text-slate-400 line-clamp-2 border-t border-slate-800/70 pt-2.5">
-                          {acc.notes}
-                        </p>
-                      )}
-
-                      {/* Quick Actions */}
-                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
-                        <button
-                          onClick={() => {
-                            setLogDefaultCooldown(false);
-                            setLoggingAccount(acc);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600/20 border border-indigo-500/30 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-600/30 transition"
-                        >
-                          <Zap className="h-3.5 w-3.5" /> Log Usage
-                        </button>
-                        <button
-                          onClick={() => {
-                            setLogDefaultCooldown(true);
-                            setLoggingAccount(acc);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/20 transition"
-                        >
-                          <Clock className="h-3.5 w-3.5" /> Cooldown
-                        </button>
-                        <button
-                          onClick={() => handleResetQuota(acc)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/70 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" /> Reset
-                        </button>
-                        {acc.has_api_key && (
-                          <button
-                            onClick={() => handleHealthCheck(acc)}
-                            disabled={checkingId === acc.id}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50 transition ml-auto"
-                          >
-                            <HeartPulse className="h-3.5 w-3.5" />
-                            {checkingId === acc.id ? 'Checking...' : 'Ping API'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -772,84 +833,125 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 2: USAGE LOGS */}
+        {/* TAB 2: ACTIVITY LOGS (Stacked cards on mobile, full table on md+) */}
         {activeTab === 'logs' && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 bg-slate-950/70 text-slate-400 uppercase tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3">Time</th>
-                    <th className="px-4 py-3">Account</th>
-                    <th className="px-4 py-3">Source</th>
-                    <th className="px-4 py-3">Model</th>
-                    <th className="px-4 py-3 text-right">Tokens</th>
-                    <th className="px-4 py-3 text-right">HTTP / Latency</th>
-                    <th className="px-4 py-3">Note</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/70">
-                  {logs.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
-                        No usage activity logged yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    logs.map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-800/30">
-                        <td className="px-4 py-3 whitespace-nowrap text-slate-400">
-                          {formatTimeAgo(log.created_at)}
-                        </td>
-                        <td className="px-4 py-3 font-medium text-white whitespace-nowrap">
+          <div className="space-y-3">
+            {logs.length === 0 ? (
+              <div className="rounded-2xl border border-slate-700/80 bg-slate-900/70 px-4 py-12 text-center text-sm text-slate-400">
+                No usage activity logged yet.
+              </div>
+            ) : (
+              <>
+                {/* Mobile Stacked Cards */}
+                <div className="md:hidden space-y-3">
+                  {logs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-white truncate">
                           {log.account_label}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                              log.source === 'proxy'
-                                ? 'bg-indigo-500/15 text-indigo-300'
-                                : log.source === 'reset'
-                                  ? 'bg-emerald-500/15 text-emerald-300'
-                                  : log.source === 'health_check'
-                                    ? 'bg-cyan-500/15 text-cyan-300'
-                                    : 'bg-slate-800 text-slate-300'
-                            }`}
-                          >
-                            {log.source}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 font-mono text-slate-300 whitespace-nowrap">
-                          {log.model || '—'}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono text-white whitespace-nowrap">
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-indigo-300 shrink-0">
                           {log.total_tokens > 0 ? `+${formatTokens(log.total_tokens)}` : '—'}
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <span
-                            className={
-                              log.status_code >= 400 ? 'text-rose-300 font-medium' : 'text-emerald-300'
-                            }
-                          >
-                            {log.status_code || '—'}
-                          </span>
-                          {log.latency_ms > 0 && (
-                            <span className="text-slate-500 ml-1.5">{log.latency_ms}ms</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-slate-400 max-w-xs truncate">
-                          {log.note || '—'}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                        <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-200">
+                          {log.source}
+                        </span>
+                        {log.model && <span className="font-mono text-slate-300">{log.model}</span>}
+                        <span>•</span>
+                        <span
+                          className={
+                            log.status_code >= 400 ? 'text-rose-300 font-medium' : 'text-emerald-300'
+                          }
+                        >
+                          HTTP {log.status_code || '—'}
+                        </span>
+                        {log.latency_ms > 0 && <span>{log.latency_ms}ms</span>}
+                        <span className="ml-auto">{formatTimeAgo(log.created_at)}</span>
+                      </div>
+                      {log.note && <p className="text-xs text-slate-300">{log.note}</p>}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block rounded-2xl border border-slate-700/80 bg-slate-900/80 overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-800 bg-slate-950/80 text-slate-400 uppercase tracking-wider">
+                        <tr>
+                          <th className="px-4 py-3">Time</th>
+                          <th className="px-4 py-3">Account</th>
+                          <th className="px-4 py-3">Source</th>
+                          <th className="px-4 py-3">Model</th>
+                          <th className="px-4 py-3 text-right">Tokens</th>
+                          <th className="px-4 py-3 text-right">HTTP / Latency</th>
+                          <th className="px-4 py-3">Note</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/80">
+                        {logs.map((log) => (
+                          <tr key={log.id} className="hover:bg-slate-800/40">
+                            <td className="px-4 py-3 whitespace-nowrap text-slate-400">
+                              {formatTimeAgo(log.created_at)}
+                            </td>
+                            <td className="px-4 py-3 font-medium text-white whitespace-nowrap">
+                              {log.account_label}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span
+                                className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                                  log.source === 'proxy'
+                                    ? 'bg-indigo-500/15 text-indigo-300'
+                                    : log.source === 'reset'
+                                      ? 'bg-emerald-500/15 text-emerald-300'
+                                      : log.source === 'health_check'
+                                        ? 'bg-cyan-500/15 text-cyan-300'
+                                        : 'bg-slate-800 text-slate-300'
+                                }`}
+                              >
+                                {log.source}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 font-mono text-slate-300 whitespace-nowrap">
+                              {log.model || '—'}
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono text-white whitespace-nowrap">
+                              {log.total_tokens > 0 ? `+${formatTokens(log.total_tokens)}` : '—'}
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <span
+                                className={
+                                  log.status_code >= 400
+                                    ? 'text-rose-300 font-medium'
+                                    : 'text-emerald-300'
+                                }
+                              >
+                                {log.status_code || '—'}
+                              </span>
+                              {log.latency_ms > 0 && (
+                                <span className="text-slate-400 ml-1.5">{log.latency_ms}ms</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-slate-300 max-w-xs truncate">
+                              {log.note || '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
 
-        {/* TAB 3: SMART PROXY & LIVE TEST */}
+        {/* TAB 3: PROXY */}
         {activeTab === 'proxy' && (
           <ProxyGuideTab accounts={accounts} onRefresh={() => fetchAll(true)} />
         )}
@@ -883,17 +985,33 @@ export default function App() {
         />
       )}
 
-      {/* Toast Notification */}
+      {deletingAccount && (
+        <ConfirmModal
+          title="Delete Account"
+          description={`Are you sure you want to permanently delete "${deletingAccount.label}" and all of its usage logs? This action cannot be undone.`}
+          confirmLabel="Delete Account"
+          cancelLabel="Cancel"
+          busy={deletingBusy}
+          onConfirm={handleConfirmDelete}
+          onCancel={() => setDeletingAccount(null)}
+        />
+      )}
+
+      {/* Accessible Mobile-Safe Toast */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-5 sm:bottom-5 z-50"
+        >
           <div
-            className={`rounded-xl border px-4 py-2.5 text-sm font-medium shadow-xl backdrop-blur-md ${
+            className={`rounded-xl border px-4 py-3 text-sm font-medium shadow-xl backdrop-blur-md ${
               toast.tone === 'success'
-                ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200'
+                ? 'border-emerald-500/40 bg-emerald-950/95 text-emerald-200'
                 : toast.tone === 'warn'
-                  ? 'border-amber-500/40 bg-amber-950/90 text-amber-200'
+                  ? 'border-amber-500/40 bg-amber-950/95 text-amber-200'
                   : toast.tone === 'error'
-                    ? 'border-rose-500/40 bg-rose-950/90 text-rose-200'
+                    ? 'border-rose-500/40 bg-rose-950/95 text-rose-200'
                     : 'border-slate-700 bg-slate-900/95 text-slate-100'
             }`}
           >
