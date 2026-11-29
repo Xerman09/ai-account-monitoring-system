@@ -42,3 +42,8 @@ npm start
   - `X-Monitor-Tokens-Remaining`
 
 > **Note**: All data is stored locally in `data/monitor.db` (SQLite) and never sent to any third-party service.
+
+## Git Workflow
+
+- **Always commit every change**: After making any code, configuration, or documentation change in this repository, stage and commit the changes with a clear, concise Git commit message (and push to `origin main` when appropriate).
+
