@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Sparkles, KeyRound, ChevronLeft, ChevronRight, Check } from 'lucide-react';
+import { X, KeyRound, ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import { formatTokens } from '../lib/api.js';
 
 const PRESETS = [
@@ -62,7 +62,7 @@ const STEPS = [
 ];
 
 const INPUT_CLS =
-  'w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus-visible:outline-none focus-visible:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-500/40';
+  'w-full rounded-md border border-zinc-800 bg-[#09090b] px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus-visible:outline-none focus-visible:border-zinc-500 focus-visible:ring-2 focus-visible:ring-zinc-400/30';
 
 export default function AccountModal({ account, onClose, onSave }) {
   const isEdit = Boolean(account);
@@ -146,32 +146,27 @@ export default function AccountModal({ account, onClose, onSave }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="account-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4"
     >
-      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl">
+      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-zinc-800 bg-[#111113] shadow-2xl">
         {/* Pinned Header */}
-        <div className="shrink-0 border-b border-slate-800 px-6 py-4 space-y-4">
+        <div className="shrink-0 border-b border-zinc-800 px-5 py-4 space-y-3.5">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 id="account-modal-title" className="text-lg font-semibold text-white truncate">
-                  {isEdit ? 'Edit Gemini Account' : 'Add Gemini Account'}
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Step {step} of {STEPS.length} — {STEPS[step - 1].title}
-                </p>
-              </div>
+            <div className="min-w-0">
+              <h2 id="account-modal-title" className="text-base font-semibold text-zinc-100 truncate">
+                {isEdit ? 'Edit Account' : 'Add Account'}
+              </h2>
+              <p className="text-xs font-mono text-zinc-400">
+                Step {step} / {STEPS.length} — {STEPS[step - 1].title}
+              </p>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
 
@@ -192,24 +187,24 @@ export default function AccountModal({ account, onClose, onSave }) {
                     setError('');
                     setStep(s.id);
                   }}
-                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
+                  className={`flex items-center justify-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 ${
                     active
-                      ? 'border-indigo-500 bg-indigo-500/15 text-indigo-200'
+                      ? 'border-zinc-500 bg-zinc-900 text-zinc-100'
                       : completed
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                        : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        ? 'border-emerald-500/30 bg-emerald-950/20 text-emerald-400'
+                        : 'border-zinc-800 bg-[#0c0c0e] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                   }`}
                 >
                   <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                    className={`flex h-4 w-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold ${
                       active
-                        ? 'bg-indigo-500 text-white'
+                        ? 'bg-zinc-100 text-zinc-950'
                         : completed
-                          ? 'bg-emerald-500 text-slate-950'
-                          : 'bg-slate-800 text-slate-300'
+                          ? 'bg-emerald-500 text-zinc-950'
+                          : 'bg-zinc-800 text-zinc-400'
                     }`}
                   >
-                    {completed ? <Check className="h-3 w-3" /> : s.id}
+                    {completed ? <Check className="h-2.5 w-2.5" /> : s.id}
                   </span>
                   <span className="truncate">{s.title}</span>
                 </button>
@@ -218,29 +213,28 @@ export default function AccountModal({ account, onClose, onSave }) {
           </div>
         </div>
 
-        {/* Scrollable Form Body */}
-        <form id="account-wizard-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        {/* Scrollable Body */}
+        <form id="account-wizard-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
           {error && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-200">
+            <div className="rounded-md border border-red-500/40 bg-red-950/40 px-3.5 py-2 text-xs text-red-200">
               {error}
             </div>
           )}
 
-          {/* STEP 1: IDENTITY & PLAN */}
           {step === 1 && (
             <div className="space-y-5">
               {!isEdit && (
-                <div className="flex flex-col gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Quick Plan Presets
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                    Presets
                   </span>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {PRESETS.map((p) => (
                       <button
                         key={p.name}
                         type="button"
                         onClick={() => applyPreset(p)}
-                        className="min-h-[38px] rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-indigo-400 hover:bg-indigo-500/15 hover:text-indigo-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 transition"
+                        className="min-h-[36px] rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:border-zinc-600 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 transition"
                       >
                         {p.name}
                       </button>
@@ -251,7 +245,7 @@ export default function AccountModal({ account, onClose, onSave }) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-label" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-label" className="text-xs font-medium text-zinc-300">
                     Account Label *
                   </label>
                   <input
@@ -265,7 +259,7 @@ export default function AccountModal({ account, onClose, onSave }) {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-email" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-email" className="text-xs font-medium text-zinc-300">
                     Google Email
                   </label>
                   <input
@@ -279,9 +273,9 @@ export default function AccountModal({ account, onClose, onSave }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-800 pt-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-zinc-800 pt-5">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-type" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-type" className="text-xs font-medium text-zinc-300">
                     Account Type
                   </label>
                   <select
@@ -296,7 +290,7 @@ export default function AccountModal({ account, onClose, onSave }) {
                   </select>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-tier" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-tier" className="text-xs font-medium text-zinc-300">
                     Plan Tier
                   </label>
                   <input
@@ -308,8 +302,8 @@ export default function AccountModal({ account, onClose, onSave }) {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-status" className="text-xs font-medium text-slate-200">
-                    Current Status
+                  <label htmlFor="acc-status" className="text-xs font-medium text-zinc-300">
+                    Status
                   </label>
                   <select
                     id="acc-status"
@@ -327,7 +321,7 @@ export default function AccountModal({ account, onClose, onSave }) {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="acc-model" className="text-xs font-medium text-slate-200">
+                <label htmlFor="acc-model" className="text-xs font-medium text-zinc-300">
                   Preferred Model
                 </label>
                 <input
@@ -336,23 +330,22 @@ export default function AccountModal({ account, onClose, onSave }) {
                   value={form.preferred_model}
                   onChange={(e) => setForm({ ...form, preferred_model: e.target.value })}
                   placeholder="gemini-2.5-pro"
-                  className={INPUT_CLS}
+                  className={`${INPUT_CLS} font-mono`}
                 />
               </div>
             </div>
           )}
 
-          {/* STEP 2: QUOTAS & RESET WINDOW */}
           {step === 2 && (
             <div className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <label htmlFor="acc-token-limit" className="text-xs font-medium text-slate-200">
+                    <label htmlFor="acc-token-limit" className="text-xs font-medium text-zinc-300">
                       Token Budget (Window Limit)
                     </label>
-                    <span className="font-mono text-xs text-indigo-300">
-                      = {formatTokens(form.token_limit)} tokens
+                    <span className="font-mono text-xs tabular-nums text-zinc-400">
+                      = {formatTokens(form.token_limit)}
                     </span>
                   </div>
                   <input
@@ -362,17 +355,17 @@ export default function AccountModal({ account, onClose, onSave }) {
                     step="10000"
                     value={form.token_limit}
                     onChange={(e) => setForm({ ...form, token_limit: e.target.value })}
-                    className={INPUT_CLS}
+                    className={`${INPUT_CLS} font-mono tabular-nums`}
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <label htmlFor="acc-tokens-used" className="text-xs font-medium text-slate-200">
+                    <label htmlFor="acc-tokens-used" className="text-xs font-medium text-zinc-300">
                       Tokens Already Used
                     </label>
-                    <span className="font-mono text-xs text-slate-400">
-                      = {formatTokens(form.tokens_used)} used
+                    <span className="font-mono text-xs tabular-nums text-zinc-400">
+                      = {formatTokens(form.tokens_used)}
                     </span>
                   </div>
                   <input
@@ -382,14 +375,14 @@ export default function AccountModal({ account, onClose, onSave }) {
                     step="1000"
                     value={form.tokens_used}
                     onChange={(e) => setForm({ ...form, tokens_used: e.target.value })}
-                    className={INPUT_CLS}
+                    className={`${INPUT_CLS} font-mono tabular-nums`}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-800 pt-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-zinc-800 pt-5">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-req-limit" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-req-limit" className="text-xs font-medium text-zinc-300">
                     Request Cap
                   </label>
                   <input
@@ -398,11 +391,11 @@ export default function AccountModal({ account, onClose, onSave }) {
                     min="0"
                     value={form.requests_limit}
                     onChange={(e) => setForm({ ...form, requests_limit: e.target.value })}
-                    className={INPUT_CLS}
+                    className={`${INPUT_CLS} font-mono tabular-nums`}
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-req-used" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-req-used" className="text-xs font-medium text-zinc-300">
                     Requests Used
                   </label>
                   <input
@@ -411,11 +404,11 @@ export default function AccountModal({ account, onClose, onSave }) {
                     min="0"
                     value={form.requests_used}
                     onChange={(e) => setForm({ ...form, requests_used: e.target.value })}
-                    className={INPUT_CLS}
+                    className={`${INPUT_CLS} font-mono tabular-nums`}
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-window" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-window" className="text-xs font-medium text-zinc-300">
                     Reset Window (hours)
                   </label>
                   <input
@@ -425,21 +418,21 @@ export default function AccountModal({ account, onClose, onSave }) {
                     step="0.5"
                     value={form.quota_window_hours}
                     onChange={(e) => setForm({ ...form, quota_window_hours: e.target.value })}
-                    className={INPUT_CLS}
+                    className={`${INPUT_CLS} font-mono tabular-nums`}
                   />
                 </div>
               </div>
 
-              <label className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 cursor-pointer select-none">
+              <label className="flex items-center gap-3 rounded-md border border-zinc-800 bg-[#0c0c0e] p-3.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={form.auto_reset}
                   onChange={(e) => setForm({ ...form, auto_reset: e.target.checked })}
-                  className="h-4 w-4 rounded border-slate-600 bg-slate-950 text-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="h-4 w-4 rounded border-zinc-600 bg-zinc-950 accent-zinc-100 focus-visible:ring-2 focus-visible:ring-zinc-300"
                 />
                 <div className="text-xs">
-                  <span className="font-medium text-slate-200">Auto-reset quota when timer expires</span>
-                  <p className="text-slate-400 mt-0.5">
+                  <span className="font-medium text-zinc-200">Auto-reset quota when timer expires</span>
+                  <p className="text-zinc-400 mt-0.5">
                     Clears window usage and restores status to Active automatically.
                   </p>
                 </div>
@@ -447,17 +440,16 @@ export default function AccountModal({ account, onClose, onSave }) {
             </div>
           )}
 
-          {/* STEP 3: API KEY, BILLING & NOTES */}
           {step === 3 && (
             <div className="space-y-5">
-              <div className="rounded-xl border border-slate-700/80 bg-slate-950/70 p-4 flex flex-col gap-2">
+              <div className="rounded-md border border-zinc-800 bg-[#0c0c0e] p-4 flex flex-col gap-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label
                     htmlFor="acc-apikey"
-                    className="flex items-center gap-1.5 text-xs font-medium text-indigo-300"
+                    className="flex items-center gap-1.5 text-xs font-medium text-zinc-200"
                   >
-                    <KeyRound className="h-3.5 w-3.5" />
-                    Gemini API Key (Optional — enables live health checks &amp; proxy)
+                    <KeyRound className="h-3.5 w-3.5 text-zinc-400" />
+                    Gemini API Key (Optional — enables health checks &amp; proxy)
                   </label>
                   {isEdit && account.has_api_key && (
                     <span className="text-[11px] font-mono text-emerald-400">
@@ -482,26 +474,26 @@ export default function AccountModal({ account, onClose, onSave }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
-                    <label htmlFor="acc-renewal" className="text-xs font-medium text-slate-200">
+                    <label htmlFor="acc-renewal" className="text-xs font-medium text-zinc-300">
                       Renewal / Expiry Date
                     </label>
-                    <span className="text-[11px] text-slate-400">YYYY-MM-DD</span>
+                    <span className="font-mono text-[11px] text-zinc-500">YYYY-MM-DD</span>
                   </div>
                   <input
                     id="acc-renewal"
                     type="date"
                     value={form.renewal_date}
                     onChange={(e) => setForm({ ...form, renewal_date: e.target.value })}
-                    className={INPUT_CLS}
+                    className={`${INPUT_CLS} font-mono`}
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-cost" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-cost" className="text-xs font-medium text-zinc-300">
                     Monthly Cost (USD)
                   </label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-zinc-500">
                       $
                     </span>
                     <input
@@ -512,15 +504,15 @@ export default function AccountModal({ account, onClose, onSave }) {
                       placeholder="19.99"
                       value={form.monthly_cost}
                       onChange={(e) => setForm({ ...form, monthly_cost: e.target.value })}
-                      className={`${INPUT_CLS} pl-7`}
+                      className={`${INPUT_CLS} pl-7 font-mono tabular-nums`}
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-800 pt-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-zinc-800 pt-5">
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-tags" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-tags" className="text-xs font-medium text-zinc-300">
                     Tags (comma separated)
                   </label>
                   <input
@@ -533,7 +525,7 @@ export default function AccountModal({ account, onClose, onSave }) {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="acc-notes" className="text-xs font-medium text-slate-200">
+                  <label htmlFor="acc-notes" className="text-xs font-medium text-zinc-300">
                     Notes
                   </label>
                   <input
@@ -551,42 +543,42 @@ export default function AccountModal({ account, onClose, onSave }) {
         </form>
 
         {/* Pinned Footer */}
-        <div className="shrink-0 flex items-center justify-between gap-3 border-t border-slate-800 bg-slate-950/60 px-6 py-4">
+        <div className="shrink-0 flex items-center justify-between gap-3 border-t border-zinc-800 bg-[#0d0d0f] px-5 py-3.5">
           <div>
             {step > 1 ? (
               <button
                 type="button"
                 onClick={() => setStep((s) => Math.max(1, s - 1))}
-                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1 rounded-md border border-zinc-700 bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
               >
-                <ChevronLeft className="h-4 w-4" /> Back
+                <ChevronLeft className="h-3.5 w-3.5" /> Back
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                className="min-h-[44px] sm:min-h-[34px] rounded-md border border-zinc-700 bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
               >
                 Cancel
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {step < 3 ? (
               <button
                 type="button"
                 onClick={handleNext}
-                className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1 rounded-md bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300"
               >
-                Next Step <ChevronRight className="h-4 w-4" />
+                Next <ChevronRight className="h-3.5 w-3.5" />
               </button>
             ) : (
               <button
                 type="submit"
                 form="account-wizard-form"
                 disabled={saving}
-                className="min-h-[44px] sm:min-h-0 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:opacity-50"
+                className="min-h-[44px] sm:min-h-[34px] rounded-md bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 disabled:opacity-50"
               >
                 {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Account'}
               </button>
