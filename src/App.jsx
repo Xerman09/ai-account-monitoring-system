@@ -1,27 +1,19 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
-  Activity,
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Clock,
-  CheckCircle2,
-  AlertTriangle,
-  PauseCircle,
-  XCircle,
   Zap,
   RotateCcw,
   HeartPulse,
   Pencil,
   Trash2,
   KeyRound,
-  CalendarClock,
   Upload,
-  Terminal,
   ListFilter,
   ArrowUpDown,
-  DollarSign,
+  ArrowUpRight,
 } from 'lucide-react';
 import { api, formatTokens, formatCountdown, formatTimeAgo } from './lib/api.js';
 import AccountModal from './components/AccountModal.jsx';
@@ -31,41 +23,38 @@ import ProxyGuideTab from './components/ProxyGuideTab.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
 
 const STATUS_META = {
-  active: {
-    label: 'Active',
-    badge: 'bg-emerald-500/15 text-emerald-300',
-    icon: CheckCircle2,
-  },
-  cooldown: {
-    label: 'Cooldown',
-    badge: 'bg-amber-500/15 text-amber-300',
-    icon: Clock,
-  },
-  exhausted: {
-    label: 'Exhausted',
-    badge: 'bg-rose-500/15 text-rose-300',
-    icon: AlertTriangle,
-  },
-  paused: {
-    label: 'Paused',
-    badge: 'bg-slate-700/80 text-slate-300',
-    icon: PauseCircle,
-  },
-  expired: {
-    label: 'Expired',
-    badge: 'bg-rose-900/50 text-rose-200',
-    icon: XCircle,
-  },
+  active: { label: 'Active', dot: 'bg-emerald-400', text: 'text-emerald-400' },
+  cooldown: { label: 'Cooldown', dot: 'bg-amber-400', text: 'text-amber-400' },
+  exhausted: { label: 'Exhausted', dot: 'bg-red-500', text: 'text-red-400' },
+  paused: { label: 'Paused', dot: 'bg-zinc-500', text: 'text-zinc-400' },
+  expired: { label: 'Expired', dot: 'bg-red-500', text: 'text-red-400' },
 };
 
 function getRemainingBarColor(remainingPct) {
   if (remainingPct >= 45) return 'bg-emerald-500';
-  if (remainingPct >= 15) return 'bg-amber-500';
-  return 'bg-rose-500';
+  if (remainingPct >= 15) return 'bg-amber-400';
+  return 'bg-red-500';
 }
 
 const FOCUS_RING =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b]';
+
+function BrandMark() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 text-zinc-100"
+    >
+      <rect x="2" y="11" width="3.5" height="7" rx="1" fill="currentColor" opacity="0.45" />
+      <rect x="8.25" y="6.5" width="3.5" height="11.5" rx="1" fill="currentColor" opacity="0.75" />
+      <rect x="14.5" y="2" width="3.5" height="16" rx="1" fill="currentColor" />
+    </svg>
+  );
+}
 
 export default function App() {
   const [summary, setSummary] = useState(null);
@@ -123,7 +112,6 @@ export default function App() {
     return () => clearInterval(pollId);
   }, [fetchAll]);
 
-  // 1-second ticker for live countdown timers
   useEffect(() => {
     const tick = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(tick);
@@ -278,26 +266,26 @@ export default function App() {
         notes: 'Add your AI Studio key to enable live health checks & proxy metering',
       },
     ]);
-    showToast('Loaded 3 sample accounts to get you started', 'success');
+    showToast('Loaded 3 sample accounts', 'success');
     await fetchAll(true);
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      {/* Compact Single-Row Sticky Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur-md">
+    <div className="min-h-screen bg-[#09090b] text-zinc-100">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-[#09090b]/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl flex-nowrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/20">
-              <Sparkles className="h-5 w-5 text-white" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-zinc-800 bg-[#111113]">
+              <BrandMark />
             </div>
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-white truncate">
-                Gemini AI Pro Monitor
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <h1 className="text-sm sm:text-base font-semibold tracking-tight text-zinc-100 truncate">
+                Gemini Monitor
               </h1>
-              <p className="hidden sm:block text-xs text-slate-400 truncate">
-                Unified multi-account token, quota, cooldown &amp; API proxy hub
-              </p>
+              <span className="hidden md:inline font-mono text-[11px] text-zinc-500">
+                / fleet &amp; proxy
+              </span>
             </div>
           </div>
 
@@ -307,9 +295,9 @@ export default function App() {
               onClick={() => fetchAll(true)}
               aria-label="Refresh dashboard data"
               title="Refresh data"
-              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800 hover:text-white transition ${FOCUS_RING}`}
+              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-0 items-center justify-center gap-1.5 rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100 transition ${FOCUS_RING}`}
             >
-              <RefreshCw className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Refresh</span>
             </button>
             <button
@@ -317,9 +305,9 @@ export default function App() {
               onClick={() => setShowImportExport(true)}
               aria-label="Import or export accounts"
               title="Import / Export"
-              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800 hover:text-white transition ${FOCUS_RING}`}
+              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-0 items-center justify-center gap-1.5 rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100 transition ${FOCUS_RING}`}
             >
-              <Upload className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <Upload className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Import / Export</span>
             </button>
             <button
@@ -328,9 +316,9 @@ export default function App() {
                 setEditingAccount(null);
                 setShowAddModal(true);
               }}
-              className={`inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 sm:px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20 hover:bg-indigo-500 transition ${FOCUS_RING}`}
+              className={`inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition ${FOCUS_RING}`}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               <span>Add</span>
               <span className="hidden sm:inline">Account</span>
             </button>
@@ -338,52 +326,55 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-5">
         {error && (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <div className="rounded-lg border border-red-500/40 bg-red-950/40 px-4 py-3 text-sm text-red-200">
             {error}
           </div>
         )}
 
-        {/* KPI Cards */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-              <span>Accounts Fleet</span>
-              <Activity className="h-4 w-4 text-indigo-400" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-white">{summary?.counts.total ?? 0}</span>
+        {/* Unified Hairline Metrics Strip */}
+        <section
+          aria-label="Fleet summary"
+          className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-zinc-800 rounded-lg border border-zinc-800 bg-[#111113] overflow-hidden"
+        >
+          <div className="p-4 flex flex-col justify-between gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Fleet Status
+            </span>
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <span className="text-2xl font-semibold text-zinc-100">
+                {summary?.counts.total ?? 0}
+              </span>
               <span className="text-xs font-medium text-emerald-400">
                 {summary?.counts.active ?? 0} ready
               </span>
             </div>
-            <div className="mt-auto pt-3 flex flex-wrap gap-2 text-xs text-slate-400">
-              <span className="text-amber-300">{summary?.counts.cooldown ?? 0} cooldown</span>
-              <span>•</span>
-              <span className="text-rose-300">{summary?.counts.exhausted ?? 0} exhausted</span>
-              <span>•</span>
-              <span className="text-indigo-300">{summary?.counts.with_api_key ?? 0} API</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400 font-mono tabular-nums">
+              <span className="text-amber-400">{summary?.counts.cooldown ?? 0} cd</span>
+              <span className="text-zinc-600">/</span>
+              <span className="text-red-400">{summary?.counts.exhausted ?? 0} max</span>
+              <span className="text-zinc-600">/</span>
+              <span>{summary?.counts.with_api_key ?? 0} api</span>
             </div>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-              <span>Active Remaining Tokens</span>
-              <Zap className="h-4 w-4 text-emerald-400" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-white">
+          <div className="p-4 flex flex-col justify-between gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Remaining Tokens
+            </span>
+            <div className="flex items-baseline gap-1.5 tabular-nums font-mono">
+              <span className="text-2xl font-semibold text-zinc-100">
                 {formatTokens(summary?.tokens.active_remaining ?? 0)}
               </span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-zinc-400">
                 / {formatTokens(summary?.tokens.total_limit ?? 0)}
               </span>
             </div>
-            <div className="mt-auto pt-3 space-y-1.5">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="space-y-1.5">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800">
                 <div
-                  className={`h-full rounded-full transition-all ${getRemainingBarColor(
+                  className={`h-full transition-all ${getRemainingBarColor(
                     summary?.tokens.overall_remaining_percent ?? 0
                   )}`}
                   style={{
@@ -391,79 +382,83 @@ export default function App() {
                   }}
                 />
               </div>
-              <p className="text-xs text-slate-400">
-                {summary?.tokens.overall_remaining_percent ?? 0}% of total fleet budget available
-              </p>
+              <div className="text-[11px] font-mono tabular-nums text-zinc-400">
+                {summary?.tokens.overall_remaining_percent ?? 0}% fleet capacity open
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-              <span>Logged Today</span>
-              <Terminal className="h-4 w-4 text-violet-400" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-white">
+          <div className="p-4 flex flex-col justify-between gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Logged Today
+            </span>
+            <div className="flex items-baseline gap-1.5 tabular-nums font-mono">
+              <span className="text-2xl font-semibold text-zinc-100">
                 {formatTokens(summary?.tokens.logged_today ?? 0)}
               </span>
-              <span className="text-xs text-slate-400">tokens</span>
+              <span className="text-xs text-zinc-400">tok</span>
             </div>
-            <p className="mt-auto pt-3 text-xs text-slate-400">
-              {summary?.tokens.requests_today ?? 0} tracked requests today (manual + proxy)
-            </p>
+            <div className="text-[11px] font-mono tabular-nums text-zinc-400">
+              {summary?.tokens.requests_today ?? 0} requests (manual + proxy)
+            </div>
           </div>
 
-          <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-400">
-              <span>Monthly Spend &amp; Renewals</span>
-              <DollarSign className="h-4 w-4 text-amber-400" />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-white">
+          <div className="p-4 flex flex-col justify-between gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+              Monthly Spend
+            </span>
+            <div className="flex items-baseline gap-1 tabular-nums font-mono">
+              <span className="text-2xl font-semibold text-zinc-100">
                 ${(summary?.total_monthly_cost ?? 0).toFixed(2)}
               </span>
-              <span className="text-xs text-slate-400">/mo</span>
+              <span className="text-xs text-zinc-400">/mo</span>
             </div>
-            <p className="mt-auto pt-3 text-xs text-slate-400">
+            <div className="text-[11px] text-zinc-400">
               {summary?.upcoming_renewals?.length ? (
-                <span className="text-amber-300 font-medium">
-                  {summary.upcoming_renewals.length} renewal(s) within 7 days
+                <span className="text-amber-400 font-medium">
+                  {summary.upcoming_renewals.length} renewal(s) due ≤ 7d
                 </span>
               ) : (
-                'No renewals due within 7 days'
+                'No renewals within 7 days'
               )}
-            </p>
+            </div>
           </div>
         </section>
 
-        {/* Best Available Account Banner */}
+        {/* Inline Dispatch Recommendation Strip (flat, zero gradients) */}
         {summary?.best_available && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-slate-900/90 to-indigo-500/10 px-5 py-3.5">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
-              <div className="text-sm min-w-0">
-                <span className="text-slate-300">Best account to use right now: </span>
-                <strong className="text-white">{summary.best_available.label}</strong>
-                {summary.best_available.email && (
-                  <span className="text-slate-400 ml-1.5">({summary.best_available.email})</span>
-                )}
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-[#111113] px-4 py-2.5">
+            <div className="flex items-center gap-3 min-w-0 text-xs sm:text-sm">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-400 shrink-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Next Up
+              </span>
+              <span className="text-zinc-700">|</span>
+              <span className="font-medium text-zinc-100 truncate">
+                {summary.best_available.label}
+              </span>
+              {summary.best_available.email && (
+                <span className="hidden sm:inline text-zinc-400 truncate">
+                  {summary.best_available.email}
+                </span>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-full bg-emerald-500/15 px-3 py-1 font-semibold text-emerald-300">
-                {formatTokens(summary.best_available.tokens_remaining)} tokens remaining
+            <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
+              <span className="text-zinc-200">
+                {formatTokens(summary.best_available.tokens_remaining)}{' '}
+                <span className="text-zinc-400">left</span>
               </span>
               {summary.best_available.has_api_key && (
-                <span className="rounded-full bg-indigo-500/15 px-3 py-1 font-medium text-indigo-300">
-                  Proxy Ready
+                <span className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-zinc-300">
+                  Proxy
                 </span>
               )}
             </div>
           </div>
         )}
 
-        {/* Crisp Single-Word Navigation Tabs */}
-        <div className="border-b border-slate-800">
+        {/* Single-Word Navigation Tabs */}
+        <div className="border-b border-zinc-800">
           <nav
             aria-label="Primary sections"
             className="flex gap-1 overflow-x-auto whitespace-nowrap -mb-px"
@@ -479,24 +474,24 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative inline-flex min-h-[44px] items-center gap-2 px-4 py-2.5 text-sm font-medium transition ${FOCUS_RING} ${
-                    isActive ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+                  className={`relative inline-flex min-h-[44px] items-center gap-2 px-3.5 py-2.5 text-sm font-medium transition ${FOCUS_RING} ${
+                    isActive ? 'text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   <span>{tab.label}</span>
                   {tab.count !== null && (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`rounded px-1.5 py-0.5 font-mono text-[11px] tabular-nums ${
                         isActive
-                          ? 'bg-indigo-500/20 text-indigo-200'
-                          : 'bg-slate-800 text-slate-400'
+                          ? 'bg-zinc-800 text-zinc-100'
+                          : 'bg-zinc-900 text-zinc-400'
                       }`}
                     >
                       {tab.count}
                     </span>
                   )}
                   {isActive && (
-                    <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-indigo-500" />
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-zinc-100" />
                   )}
                 </button>
               );
@@ -508,64 +503,64 @@ export default function App() {
         {activeTab === 'accounts' && (
           <div className="space-y-4">
             {/* Search & Filters */}
-            <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
               <div className="relative flex-1 max-w-md">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
                 <input
                   type="text"
                   aria-label="Search accounts"
-                  placeholder="Search label, email, tag, model..."
+                  placeholder="Filter by label, email, tag, or model..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="min-h-[44px] sm:min-h-[40px] w-full rounded-xl border border-slate-700 bg-slate-900 pl-10 pr-4 py-2 text-sm text-white placeholder-slate-400 focus-visible:outline-none focus-visible:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-500/40"
+                  className="min-h-[44px] sm:min-h-[36px] w-full rounded-md border border-zinc-800 bg-[#111113] pl-9 pr-3 py-1.5 text-sm text-zinc-100 placeholder-zinc-500 focus-visible:outline-none focus-visible:border-zinc-500 focus-visible:ring-2 focus-visible:ring-zinc-400/30"
                 />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
-                  <ListFilter className="h-3.5 w-3.5 text-slate-400" />
+                <div className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-md border border-zinc-800 bg-[#111113] px-2.5">
+                  <ListFilter className="h-3.5 w-3.5 text-zinc-400" />
                   <select
                     aria-label="Filter by status"
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
-                    className="bg-transparent text-xs text-slate-200 focus-visible:outline-none"
+                    className="bg-transparent text-xs text-zinc-200 focus-visible:outline-none"
                   >
-                    <option value="all" className="bg-slate-900">All Statuses</option>
-                    <option value="active" className="bg-slate-900">Active</option>
-                    <option value="cooldown" className="bg-slate-900">Cooldown</option>
-                    <option value="exhausted" className="bg-slate-900">Exhausted</option>
-                    <option value="paused" className="bg-slate-900">Paused</option>
-                    <option value="expired" className="bg-slate-900">Expired</option>
+                    <option value="all" className="bg-zinc-900">All Statuses</option>
+                    <option value="active" className="bg-zinc-900">Active</option>
+                    <option value="cooldown" className="bg-zinc-900">Cooldown</option>
+                    <option value="exhausted" className="bg-zinc-900">Exhausted</option>
+                    <option value="paused" className="bg-zinc-900">Paused</option>
+                    <option value="expired" className="bg-zinc-900">Expired</option>
                   </select>
                 </div>
 
-                <div className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
+                <div className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-md border border-zinc-800 bg-[#111113] px-2.5">
                   <select
                     aria-label="Filter by account type"
                     value={typeFilter}
                     onChange={(e) => setTypeFilter(e.target.value)}
-                    className="bg-transparent text-xs text-slate-200 focus-visible:outline-none"
+                    className="bg-transparent text-xs text-zinc-200 focus-visible:outline-none"
                   >
-                    <option value="all" className="bg-slate-900">All Types</option>
-                    <option value="ai_pro" className="bg-slate-900">AI Pro Sub</option>
-                    <option value="api_key" className="bg-slate-900">API Key</option>
-                    <option value="both" className="bg-slate-900">Both</option>
+                    <option value="all" className="bg-zinc-900">All Types</option>
+                    <option value="ai_pro" className="bg-zinc-900">AI Pro Sub</option>
+                    <option value="api_key" className="bg-zinc-900">API Key</option>
+                    <option value="both" className="bg-zinc-900">Both</option>
                   </select>
                 </div>
 
-                <div className="inline-flex min-h-[44px] sm:min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5">
-                  <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+                <div className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-md border border-zinc-800 bg-[#111113] px-2.5">
+                  <ArrowUpDown className="h-3.5 w-3.5 text-zinc-400" />
                   <select
                     aria-label="Sort accounts"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="bg-transparent text-xs text-slate-200 focus-visible:outline-none"
+                    className="bg-transparent text-xs text-zinc-200 focus-visible:outline-none"
                   >
-                    <option value="remaining_desc" className="bg-slate-900">Most Tokens Left</option>
-                    <option value="remaining_asc" className="bg-slate-900">Least Tokens Left</option>
-                    <option value="reset_asc" className="bg-slate-900">Soonest Reset</option>
-                    <option value="renewal_asc" className="bg-slate-900">Soonest Renewal</option>
-                    <option value="label" className="bg-slate-900">Name (A-Z)</option>
+                    <option value="remaining_desc" className="bg-zinc-900">Most Tokens Left</option>
+                    <option value="remaining_asc" className="bg-zinc-900">Least Tokens Left</option>
+                    <option value="reset_asc" className="bg-zinc-900">Soonest Reset</option>
+                    <option value="renewal_asc" className="bg-zinc-900">Soonest Renewal</option>
+                    <option value="label" className="bg-zinc-900">Name (A-Z)</option>
                   </select>
                 </div>
               </div>
@@ -573,47 +568,46 @@ export default function App() {
 
             {/* Accounts Grid */}
             {loading ? (
-              <div className="rounded-2xl border border-slate-700/80 bg-slate-900/50 p-12 text-center text-sm text-slate-400">
+              <div className="rounded-lg border border-zinc-800 bg-[#111113] p-12 text-center text-sm text-zinc-400">
                 Loading accounts...
               </div>
             ) : accounts.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 p-10 sm:p-12 text-center space-y-4">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400">
-                  <Sparkles className="h-6 w-6" />
+              <div className="rounded-lg border border-dashed border-zinc-800 bg-[#111113] p-10 sm:p-12 text-center space-y-4">
+                <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900">
+                  <BrandMark />
                 </div>
                 <div>
-                  <h3 className="text-base font-semibold text-white">No Gemini accounts added yet</h3>
-                  <p className="mt-1 text-sm text-slate-400 max-w-md mx-auto">
-                    Add your Google AI Pro subscriptions and Gemini API keys to monitor remaining
-                    tokens, cooldown timers, and renewal dates in one place.
+                  <h3 className="text-sm font-semibold text-zinc-100">No accounts configured</h3>
+                  <p className="mt-1 text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
+                    Add your Google AI Pro subscriptions and Gemini API keys to track remaining
+                    tokens, rolling window resets, and renewal dates.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() => setShowAddModal(true)}
-                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 ${FOCUS_RING}`}
+                    className={`inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-md bg-zinc-100 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-white ${FOCUS_RING}`}
                   >
-                    <Plus className="h-4 w-4" /> Add First Account
+                    <Plus className="h-3.5 w-3.5" /> Add First Account
                   </button>
                   <button
                     type="button"
                     onClick={handleQuickAddSample}
-                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 ${FOCUS_RING}`}
+                    className={`inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 ${FOCUS_RING}`}
                   >
                     Load 3 Sample Accounts
                   </button>
                 </div>
               </div>
             ) : filteredAccounts.length === 0 ? (
-              <div className="rounded-2xl border border-slate-700/80 bg-slate-900/50 p-10 text-center text-sm text-slate-400">
+              <div className="rounded-lg border border-zinc-800 bg-[#111113] p-10 text-center text-sm text-zinc-400">
                 No accounts match your current filters.
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {filteredAccounts.map((acc) => {
                   const statusMeta = STATUS_META[acc.status] || STATUS_META.active;
-                  const StatusIcon = statusMeta.icon;
                   const remainingPct = Math.max(
                     0,
                     Math.round((100 - acc.token_usage_percent) * 10) / 10
@@ -623,44 +617,44 @@ export default function App() {
                   return (
                     <article
                       key={acc.id}
-                      className="flex h-full flex-col rounded-2xl border border-slate-700/80 bg-slate-900/80 p-5 hover:border-slate-600 hover:bg-slate-900 transition"
+                      className="flex h-full flex-col rounded-lg border border-zinc-800 bg-[#111113] hover:border-zinc-700 transition"
                     >
-                      {/* Top-aligned content wrapper (locks sibling card symmetry) */}
-                      <div className="space-y-4">
-                        {/* Header row */}
+                      {/* Top Content */}
+                      <div className="p-4 sm:p-5 space-y-4">
+                        {/* Title + Status + Edit/Delete */}
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-base font-semibold text-white truncate">
+                              <h3 className="text-sm font-semibold text-zinc-100 truncate">
                                 {acc.label}
                               </h3>
                               <span
-                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${statusMeta.badge}`}
+                                className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${statusMeta.text}`}
                               >
-                                <StatusIcon className="h-3 w-3" />
+                                <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
                                 {statusMeta.label}
                               </span>
                               {acc.has_api_key && (
                                 <span
                                   title={`API Key: ${acc.api_key_masked}`}
-                                  className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300"
+                                  className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
                                 >
-                                  <KeyRound className="h-3 w-3" /> API
+                                  <KeyRound className="h-2.5 w-2.5" /> API
                                 </span>
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-400">
                               {acc.email && <span className="truncate">{acc.email}</span>}
-                              {acc.email && <span>•</span>}
-                              <span className="text-slate-300">{acc.plan_tier}</span>
-                              <span>•</span>
-                              <span className="font-mono text-[11px] text-slate-400">
+                              {acc.email && <span className="text-zinc-700">·</span>}
+                              <span>{acc.plan_tier}</span>
+                              <span className="text-zinc-700">·</span>
+                              <span className="font-mono text-[11px] text-zinc-400">
                                 {acc.preferred_model}
                               </span>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center gap-0.5 shrink-0">
                             <button
                               type="button"
                               onClick={() => {
@@ -669,53 +663,38 @@ export default function App() {
                               }}
                               aria-label={`Edit ${acc.label}`}
                               title="Edit account"
-                              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white ${FOCUS_RING}`}
+                              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 ${FOCUS_RING}`}
                             >
-                              <Pencil className="h-4 w-4" />
+                              <Pencil className="h-3.5 w-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeletingAccount(acc)}
                               aria-label={`Delete ${acc.label}`}
                               title="Delete account"
-                              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-red-600/20 hover:text-red-300 ${FOCUS_RING}`}
+                              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] items-center justify-center rounded-md text-zinc-400 hover:bg-red-950/60 hover:text-red-400 ${FOCUS_RING}`}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </div>
 
-                        {/* Token Remaining Progress */}
+                        {/* Quota Meter */}
                         <div className="space-y-2">
-                          <div className="flex items-end justify-between gap-2">
-                            <div>
-                              <span className="text-xs text-slate-400">Tokens Remaining</span>
-                              <div className="flex items-baseline gap-2">
-                                <span className="text-xl font-bold text-white">
-                                  {formatTokens(acc.tokens_remaining)}
-                                </span>
-                                <span className="text-xs text-slate-400">
-                                  / {formatTokens(acc.token_limit)} ({remainingPct}% left)
-                                </span>
-                              </div>
+                          <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-lg font-semibold text-zinc-100">
+                                {formatTokens(acc.tokens_remaining)}
+                              </span>
+                              <span className="text-xs text-zinc-400">
+                                / {formatTokens(acc.token_limit)}
+                              </span>
                             </div>
-                            <div className="text-right text-xs text-slate-400 shrink-0">
-                              <div>
-                                Requests:{' '}
-                                <span className="font-medium text-slate-200">
-                                  {acc.requests_used}
-                                </span>
-                                {acc.requests_limit > 0 && ` / ${acc.requests_limit}`}
-                              </div>
-                              <div className="text-xs text-slate-400">
-                                Window: {acc.quota_window_hours}h
-                              </div>
-                            </div>
+                            <span className="text-xs text-zinc-300">{remainingPct}% left</span>
                           </div>
-
-                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
                             <div
-                              className={`h-full rounded-full transition-all duration-300 ${getRemainingBarColor(
+                              className={`h-full transition-all duration-300 ${getRemainingBarColor(
                                 remainingPct
                               )}`}
                               style={{ width: `${remainingPct}%` }}
@@ -723,107 +702,125 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* Static Telemetry Metadata (flat, borderless to distinguish from buttons) */}
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          {countdown ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-1 font-mono text-amber-300">
-                              <Clock className="h-3.5 w-3.5" />
-                              Resets in {countdown}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-800/70 px-2.5 py-1 text-slate-300">
-                              <Clock className="h-3.5 w-3.5 text-slate-400" />
-                              Fresh {acc.quota_window_hours}h window
-                            </span>
-                          )}
+                        {/* Structured Key-Value Telemetry Row */}
+                        <dl className="grid grid-cols-3 gap-2 rounded-md border border-zinc-800/80 bg-[#0c0c0e] px-3 py-2 text-[11px]">
+                          <div className="min-w-0">
+                            <dt className="text-zinc-500">Reset</dt>
+                            <dd className="mt-0.5 font-mono tabular-nums text-zinc-200 truncate">
+                              {countdown ? (
+                                <span className="text-amber-400">{countdown}</span>
+                              ) : (
+                                `${acc.quota_window_hours}h window`
+                              )}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-zinc-500">Requests</dt>
+                            <dd className="mt-0.5 font-mono tabular-nums text-zinc-200 truncate">
+                              {acc.requests_used}
+                              {acc.requests_limit > 0 && (
+                                <span className="text-zinc-500"> / {acc.requests_limit}</span>
+                              )}
+                            </dd>
+                          </div>
+                          <div className="min-w-0">
+                            <dt className="text-zinc-500">
+                              {acc.renewal_date ? 'Renewal' : 'API Health'}
+                            </dt>
+                            <dd className="mt-0.5 font-mono tabular-nums truncate">
+                              {acc.renewal_date ? (
+                                <span
+                                  className={
+                                    acc.days_until_renewal !== null && acc.days_until_renewal <= 7
+                                      ? 'text-red-400'
+                                      : 'text-zinc-200'
+                                  }
+                                >
+                                  {acc.renewal_date}
+                                </span>
+                              ) : acc.has_api_key ? (
+                                <span
+                                  className={
+                                    acc.last_health_status === 'ok'
+                                      ? 'text-emerald-400'
+                                      : acc.last_health_status === 'untested'
+                                        ? 'text-zinc-400'
+                                        : 'text-red-400'
+                                  }
+                                >
+                                  {acc.last_health_status === 'ok'
+                                    ? 'Healthy'
+                                    : acc.last_health_status}
+                                </span>
+                              ) : (
+                                <span className="text-zinc-500">—</span>
+                              )}
+                            </dd>
+                          </div>
+                        </dl>
 
-                          {acc.renewal_date && (
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 ${
-                                acc.days_until_renewal !== null && acc.days_until_renewal <= 7
-                                  ? 'bg-rose-500/15 text-rose-200'
-                                  : 'bg-slate-800/70 text-slate-300'
-                              }`}
-                            >
-                              <CalendarClock className="h-3.5 w-3.5" />
-                              Renews {acc.renewal_date}
-                              {acc.days_until_renewal !== null && ` (${acc.days_until_renewal}d)`}
-                            </span>
-                          )}
-
-                          {acc.has_api_key && acc.last_health_status !== 'untested' && (
-                            <span
-                              title={acc.last_health_message}
-                              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 ${
-                                acc.last_health_status === 'ok'
-                                  ? 'bg-emerald-500/15 text-emerald-300'
-                                  : 'bg-rose-500/15 text-rose-300'
-                              }`}
-                            >
-                              <HeartPulse className="h-3.5 w-3.5" />
-                              {acc.last_health_status === 'ok' ? 'API Healthy' : acc.last_health_status}
-                            </span>
-                          )}
-
-                          {acc.tags?.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-md bg-slate-800/60 px-2 py-0.5 text-[11px] text-slate-300"
-                            >
-                              #{tag}
-                            </span>
-                          ))}
-                        </div>
-
-                        {acc.notes && (
-                          <p className="text-xs text-slate-300 line-clamp-2 border-t border-slate-800/80 pt-2.5">
-                            {acc.notes}
-                          </p>
+                        {/* Optional Tags & Notes */}
+                        {(acc.tags?.length > 0 || acc.notes) && (
+                          <div className="space-y-1.5">
+                            {acc.tags?.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {acc.tags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="font-mono text-[11px] text-zinc-400 bg-zinc-900 px-1.5 py-0.5 rounded"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {acc.notes && (
+                              <p className="text-xs text-zinc-400 line-clamp-2">{acc.notes}</p>
+                            )}
+                          </div>
                         )}
                       </div>
 
-                      {/* Pinned Bottom Action Bar (distinct elevated button affordances) */}
-                      <div className="mt-auto pt-4">
-                        <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3.5">
+                      {/* Pinned Hairline Footer Action Bar */}
+                      <div className="mt-auto border-t border-zinc-800 bg-[#0d0d0f] px-4 py-2.5 flex flex-wrap items-center gap-2 rounded-b-lg">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLogDefaultCooldown(false);
+                            setLoggingAccount(acc);
+                          }}
+                          className={`inline-flex min-h-[40px] sm:min-h-[30px] items-center gap-1.5 rounded-md bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition ${FOCUS_RING}`}
+                        >
+                          <Zap className="h-3 w-3" /> Log Usage
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLogDefaultCooldown(true);
+                            setLoggingAccount(acc);
+                          }}
+                          className={`inline-flex min-h-[40px] sm:min-h-[30px] items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-amber-500/50 hover:text-amber-300 transition ${FOCUS_RING}`}
+                        >
+                          <Clock className="h-3 w-3" /> Cooldown
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleResetQuota(acc)}
+                          className={`inline-flex min-h-[40px] sm:min-h-[30px] items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 transition ${FOCUS_RING}`}
+                        >
+                          <RotateCcw className="h-3 w-3" /> Reset
+                        </button>
+                        {acc.has_api_key && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setLogDefaultCooldown(false);
-                              setLoggingAccount(acc);
-                            }}
-                            className={`inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 sm:py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 transition ${FOCUS_RING}`}
+                            onClick={() => handleHealthCheck(acc)}
+                            disabled={checkingId === acc.id}
+                            className={`inline-flex min-h-[40px] sm:min-h-[30px] items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-emerald-400 hover:border-emerald-500/50 hover:bg-emerald-950/30 disabled:opacity-50 transition sm:ml-auto ${FOCUS_RING}`}
                           >
-                            <Zap className="h-3.5 w-3.5" /> Log Usage
+                            <HeartPulse className="h-3 w-3" />
+                            {checkingId === acc.id ? 'Checking...' : 'Ping API'}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLogDefaultCooldown(true);
-                              setLoggingAccount(acc);
-                            }}
-                            className={`inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-600/80 bg-slate-800 px-3 py-2 sm:py-1.5 text-xs font-medium text-amber-200 shadow-sm hover:border-amber-500/50 hover:bg-slate-700 transition ${FOCUS_RING}`}
-                          >
-                            <Clock className="h-3.5 w-3.5" /> Cooldown
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResetQuota(acc)}
-                            className={`inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-600/80 bg-slate-800 px-3 py-2 sm:py-1.5 text-xs font-medium text-slate-100 shadow-sm hover:bg-slate-700 transition ${FOCUS_RING}`}
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" /> Reset Quota
-                          </button>
-                          {acc.has_api_key && (
-                            <button
-                              type="button"
-                              onClick={() => handleHealthCheck(acc)}
-                              disabled={checkingId === acc.id}
-                              className={`inline-flex min-h-[40px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-3 py-2 sm:py-1.5 text-xs font-medium text-emerald-200 shadow-sm hover:bg-emerald-600/30 disabled:opacity-50 transition sm:ml-auto ${FOCUS_RING}`}
-                            >
-                              <HeartPulse className="h-3.5 w-3.5" />
-                              {checkingId === acc.id ? 'Checking...' : 'Ping API'}
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </article>
                   );
@@ -833,111 +830,96 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 2: ACTIVITY LOGS (Stacked cards on mobile, full table on md+) */}
+        {/* TAB 2: ACTIVITY LOGS */}
         {activeTab === 'logs' && (
           <div className="space-y-3">
             {logs.length === 0 ? (
-              <div className="rounded-2xl border border-slate-700/80 bg-slate-900/70 px-4 py-12 text-center text-sm text-slate-400">
+              <div className="rounded-lg border border-zinc-800 bg-[#111113] px-4 py-12 text-center text-sm text-zinc-400">
                 No usage activity logged yet.
               </div>
             ) : (
               <>
                 {/* Mobile Stacked Cards */}
-                <div className="md:hidden space-y-3">
+                <div className="md:hidden space-y-2.5">
                   {logs.map((log) => (
                     <div
                       key={log.id}
-                      className="rounded-2xl border border-slate-700/80 bg-slate-900/80 p-4 space-y-2"
+                      className="rounded-lg border border-zinc-800 bg-[#111113] p-3.5 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-white truncate">
+                        <span className="text-sm font-medium text-zinc-100 truncate">
                           {log.account_label}
                         </span>
-                        <span className="font-mono text-xs font-semibold text-indigo-300 shrink-0">
+                        <span className="font-mono text-xs font-semibold tabular-nums text-zinc-100 shrink-0">
                           {log.total_tokens > 0 ? `+${formatTokens(log.total_tokens)}` : '—'}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                        <span className="rounded-md bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-200">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
+                        <span className="rounded bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 text-zinc-300">
                           {log.source}
                         </span>
-                        {log.model && <span className="font-mono text-slate-300">{log.model}</span>}
-                        <span>•</span>
+                        {log.model && <span>{log.model}</span>}
                         <span
-                          className={
-                            log.status_code >= 400 ? 'text-rose-300 font-medium' : 'text-emerald-300'
-                          }
+                          className={log.status_code >= 400 ? 'text-red-400' : 'text-emerald-400'}
                         >
-                          HTTP {log.status_code || '—'}
+                          {log.status_code || '—'}
                         </span>
                         {log.latency_ms > 0 && <span>{log.latency_ms}ms</span>}
                         <span className="ml-auto">{formatTimeAgo(log.created_at)}</span>
                       </div>
-                      {log.note && <p className="text-xs text-slate-300">{log.note}</p>}
+                      {log.note && <p className="text-xs text-zinc-400">{log.note}</p>}
                     </div>
                   ))}
                 </div>
 
                 {/* Desktop Table */}
-                <div className="hidden md:block rounded-2xl border border-slate-700/80 bg-slate-900/80 overflow-hidden">
+                <div className="hidden md:block rounded-lg border border-zinc-800 bg-[#111113] overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-slate-800 bg-slate-950/80 text-slate-400 uppercase tracking-wider">
+                      <thead className="border-b border-zinc-800 bg-[#0d0d0f] font-mono text-[11px] text-zinc-400 uppercase tracking-wider">
                         <tr>
-                          <th className="px-4 py-3">Time</th>
-                          <th className="px-4 py-3">Account</th>
-                          <th className="px-4 py-3">Source</th>
-                          <th className="px-4 py-3">Model</th>
-                          <th className="px-4 py-3 text-right">Tokens</th>
-                          <th className="px-4 py-3 text-right">HTTP / Latency</th>
-                          <th className="px-4 py-3">Note</th>
+                          <th className="px-4 py-2.5">Time</th>
+                          <th className="px-4 py-2.5">Account</th>
+                          <th className="px-4 py-2.5">Source</th>
+                          <th className="px-4 py-2.5">Model</th>
+                          <th className="px-4 py-2.5 text-right">Tokens</th>
+                          <th className="px-4 py-2.5 text-right">Status / Latency</th>
+                          <th className="px-4 py-2.5">Note</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/80">
+                      <tbody className="divide-y divide-zinc-800/80">
                         {logs.map((log) => (
-                          <tr key={log.id} className="hover:bg-slate-800/40">
-                            <td className="px-4 py-3 whitespace-nowrap text-slate-400">
+                          <tr key={log.id} className="hover:bg-zinc-900/60">
+                            <td className="px-4 py-2.5 whitespace-nowrap font-mono tabular-nums text-zinc-400">
                               {formatTimeAgo(log.created_at)}
                             </td>
-                            <td className="px-4 py-3 font-medium text-white whitespace-nowrap">
+                            <td className="px-4 py-2.5 font-medium text-zinc-100 whitespace-nowrap">
                               {log.account_label}
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span
-                                className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                                  log.source === 'proxy'
-                                    ? 'bg-indigo-500/15 text-indigo-300'
-                                    : log.source === 'reset'
-                                      ? 'bg-emerald-500/15 text-emerald-300'
-                                      : log.source === 'health_check'
-                                        ? 'bg-cyan-500/15 text-cyan-300'
-                                        : 'bg-slate-800 text-slate-300'
-                                }`}
-                              >
+                            <td className="px-4 py-2.5 whitespace-nowrap">
+                              <span className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] text-zinc-300">
                                 {log.source}
                               </span>
                             </td>
-                            <td className="px-4 py-3 font-mono text-slate-300 whitespace-nowrap">
+                            <td className="px-4 py-2.5 font-mono text-zinc-300 whitespace-nowrap">
                               {log.model || '—'}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono text-white whitespace-nowrap">
+                            <td className="px-4 py-2.5 text-right font-mono tabular-nums text-zinc-100 whitespace-nowrap">
                               {log.total_tokens > 0 ? `+${formatTokens(log.total_tokens)}` : '—'}
                             </td>
-                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <td className="px-4 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                               <span
                                 className={
-                                  log.status_code >= 400
-                                    ? 'text-rose-300 font-medium'
-                                    : 'text-emerald-300'
+                                  log.status_code >= 400 ? 'text-red-400' : 'text-emerald-400'
                                 }
                               >
                                 {log.status_code || '—'}
                               </span>
                               {log.latency_ms > 0 && (
-                                <span className="text-slate-400 ml-1.5">{log.latency_ms}ms</span>
+                                <span className="text-zinc-500 ml-2">{log.latency_ms}ms</span>
                               )}
                             </td>
-                            <td className="px-4 py-3 text-slate-300 max-w-xs truncate">
+                            <td className="px-4 py-2.5 text-zinc-400 max-w-xs truncate">
                               {log.note || '—'}
                             </td>
                           </tr>
@@ -988,7 +970,7 @@ export default function App() {
       {deletingAccount && (
         <ConfirmModal
           title="Delete Account"
-          description={`Are you sure you want to permanently delete "${deletingAccount.label}" and all of its usage logs? This action cannot be undone.`}
+          description={`Permanently delete "${deletingAccount.label}" and all of its usage logs? This action cannot be undone.`}
           confirmLabel="Delete Account"
           cancelLabel="Cancel"
           busy={deletingBusy}
@@ -997,7 +979,7 @@ export default function App() {
         />
       )}
 
-      {/* Accessible Mobile-Safe Toast */}
+      {/* Accessible Toast */}
       {toast && (
         <div
           role="status"
@@ -1005,14 +987,14 @@ export default function App() {
           className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-5 sm:bottom-5 z-50"
         >
           <div
-            className={`rounded-xl border px-4 py-3 text-sm font-medium shadow-xl backdrop-blur-md ${
+            className={`rounded-md border px-3.5 py-2.5 text-xs font-medium shadow-2xl ${
               toast.tone === 'success'
-                ? 'border-emerald-500/40 bg-emerald-950/95 text-emerald-200'
+                ? 'border-emerald-500/40 bg-[#111113] text-emerald-300'
                 : toast.tone === 'warn'
-                  ? 'border-amber-500/40 bg-amber-950/95 text-amber-200'
+                  ? 'border-amber-500/40 bg-[#111113] text-amber-300'
                   : toast.tone === 'error'
-                    ? 'border-rose-500/40 bg-rose-950/95 text-rose-200'
-                    : 'border-slate-700 bg-slate-900/95 text-slate-100'
+                    ? 'border-red-500/40 bg-[#111113] text-red-300'
+                    : 'border-zinc-700 bg-[#111113] text-zinc-100'
             }`}
           >
             {toast.message}
