@@ -1,0 +1,180 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const dataDir = path.resolve(__dirname, '..', 'data');
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const dbPath = path.join(dataDir, 'monitor.db');
+export const db = new DatabaseSync(dbPath);
+
+db.exec('PRAGMA journal_mode = WAL;');
+db.exec('PRAGMA foreign_keys = ON;');
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL,
+    email TEXT DEFAULT '',
+    account_type TEXT NOT NULL DEFAULT 'ai_pro',
+    plan_tier TEXT NOT NULL DEFAULT 'Google AI Pro',
+    status TEXT NOT NULL DEFAULT 'active',
+    token_limit INTEGER NOT NULL DEFAULT 1000000,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
+    prompt_tokens_used INTEGER NOT NULL DEFAULT 0,
+    output_tokens_used INTEGER NOT NULL DEFAULT 0,
+    requests_limit INTEGER NOT NULL DEFAULT 100,
+    requests_used INTEGER NOT NULL DEFAULT 0,
+    quota_window_hours REAL NOT NULL DEFAULT 5,
+    quota_reset_at TEXT DEFAULT NULL,
+    auto_reset INTEGER NOT NULL DEFAULT 1,
+    renewal_date TEXT DEFAULT NULL,
+    monthly_cost REAL NOT NULL DEFAULT 19.99,
+    api_key TEXT DEFAULT '',
+    preferred_model TEXT NOT NULL DEFAULT 'gemini-2.5-pro',
+    last_checked_at TEXT DEFAULT NULL,
+    last_health_status TEXT NOT NULL DEFAULT 'untested',
+    last_health_message TEXT DEFAULT '',
+    tags TEXT DEFAULT '',
+    notes TEXT DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS usage_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id INTEGER NOT NULL,
+    source TEXT NOT NULL DEFAULT 'manual',
+    model TEXT DEFAULT '',
+    prompt_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    total_tokens INTEGER NOT NULL DEFAULT 0,
+    requests_delta INTEGER NOT NULL DEFAULT 1,
+    status_code INTEGER DEFAULT 200,
+    latency_ms INTEGER DEFAULT 0,
+    note TEXT DEFAULT '',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_usage_logs_account_id ON usage_logs(account_id);
+  CREATE INDEX IF NOT EXISTS idx_usage_logs_created_at ON usage_logs(created_at DESC);
+`);
+
+export function maskApiKey(key) {
+  if (!key || typeof key !== 'string') return '';
+  const trimmed = key.trim();
+  if (trimmed.length <= 8) return '••••••••';
+  return `${trimmed.slice(0, 6)}••••${trimmed.slice(-4)}`;
+}
+
+export function computeNextResetIso(windowHours) {
+  const hours = Number(windowHours) > 0 ? Number(windowHours) : 5;
+  return new Date(Date.now() + hours * 3600 * 1000).toISOString();
+}
+
+/**
+ * Checks if any account has passed its quota_reset_at timestamp and auto_reset is enabled.
+ * If so, resets its window usage and sets status back to active.
+ */
+export function processAutoResets() {
+  const nowIso = new Date().toISOString();
+  const due = db
+    .prepare(
+      `SELECT * FROM accounts
+       WHERE auto_reset = 1
+         AND quota_reset_at IS NOT NULL
+         AND quota_reset_at <= ?
+         AND status IN ('active', 'cooldown', 'exhausted')`
+    )
+    .all(nowIso);
+
+  const updateStmt = db.prepare(
+    `UPDATE accounts
+     SET tokens_used = 0,
+         prompt_tokens_used = 0,
+         output_tokens_used = 0,
+         requests_used = 0,
+         status = 'active',
+         quota_reset_at = NULL,
+         updated_at = ?
+     WHERE id = ?`
+  );
+
+  const insertLogStmt = db.prepare(
+    `INSERT INTO usage_logs (account_id, source, model, prompt_tokens, output_tokens, total_tokens, requests_delta, status_code, latency_ms, note, created_at)
+     VALUES (?, 'reset', '', 0, 0, 0, 0, 200, 0, ?, ?)`
+  );
+
+  for (const acc of due) {
+    updateStmt.run(nowIso, acc.id);
+    insertLogStmt.run(acc.id, 'Auto-reset triggered after quota window expired', nowIso);
+  }
+}
+
+export function formatAccount(row) {
+  if (!row) return null;
+  const tokenLimit = Math.max(0, Number(row.token_limit) || 0);
+  const tokensUsed = Math.max(0, Number(row.tokens_used) || 0);
+  const tokensRemaining = Math.max(0, tokenLimit - tokensUsed);
+  const tokenUsagePercent =
+    tokenLimit > 0 ? Math.min(100, Math.round((tokensUsed / tokenLimit) * 1000) / 10) : 0;
+
+  const requestsLimit = Math.max(0, Number(row.requests_limit) || 0);
+  const requestsUsed = Math.max(0, Number(row.requests_used) || 0);
+  const requestsRemaining = Math.max(0, requestsLimit - requestsUsed);
+  const requestUsagePercent =
+    requestsLimit > 0 ? Math.min(100, Math.round((requestsUsed / requestsLimit) * 1000) / 10) : 0;
+
+  let daysUntilRenewal = null;
+  if (row.renewal_date) {
+    const renewalMs = new Date(`${row.renewal_date}T23:59:59`).getTime();
+    if (!Number.isNaN(renewalMs)) {
+      daysUntilRenewal = Math.ceil((renewalMs - Date.now()) / (1000 * 60 * 60 * 24));
+    }
+  }
+
+  return {
+    id: row.id,
+    label: row.label,
+    email: row.email || '',
+    account_type: row.account_type,
+    plan_tier: row.plan_tier,
+    status: row.status,
+    token_limit: tokenLimit,
+    tokens_used: tokensUsed,
+    prompt_tokens_used: Number(row.prompt_tokens_used) || 0,
+    output_tokens_used: Number(row.output_tokens_used) || 0,
+    tokens_remaining: tokensRemaining,
+    token_usage_percent: tokenUsagePercent,
+    requests_limit: requestsLimit,
+    requests_used: requestsUsed,
+    requests_remaining: requestsRemaining,
+    request_usage_percent: requestUsagePercent,
+    quota_window_hours: Number(row.quota_window_hours) || 5,
+    quota_reset_at: row.quota_reset_at || null,
+    auto_reset: Boolean(row.auto_reset),
+    renewal_date: row.renewal_date || null,
+    days_until_renewal: daysUntilRenewal,
+    monthly_cost: Number(row.monthly_cost) || 0,
+    has_api_key: Boolean(row.api_key && row.api_key.trim().length > 0),
+    api_key_masked: maskApiKey(row.api_key),
+    preferred_model: row.preferred_model || 'gemini-2.5-pro',
+    last_checked_at: row.last_checked_at || null,
+    last_health_status: row.last_health_status || 'untested',
+    last_health_message: row.last_health_message || '',
+    tags: row.tags
+      ? row.tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : [],
+    notes: row.notes || '',
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
