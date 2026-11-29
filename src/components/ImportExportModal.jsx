@@ -86,24 +86,35 @@ export default function ImportExportModal({ onClose, onImported }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
-          <div>
-            <h3 className="text-lg font-semibold text-white">Bulk Import & Export Accounts</h3>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="import-export-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    >
+      <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl">
+        {/* Pinned Header */}
+        <div className="shrink-0 flex items-center justify-between gap-3 border-b border-slate-800 px-6 py-4">
+          <div className="min-w-0">
+            <h3 id="import-export-title" className="text-lg font-semibold text-white">
+              Bulk Import &amp; Export
+            </h3>
             <p className="text-xs text-slate-400">
-              Quickly load many Google AI Pro / Gemini API accounts or back up your setup
+              Load many Google AI Pro / Gemini API accounts at once or download a JSON backup
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            aria-label="Close modal"
+            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {error && (
             <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-200">
               {error}
@@ -116,65 +127,72 @@ export default function ImportExportModal({ onClose, onImported }) {
             </div>
           )}
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-xl border border-slate-700/80 bg-slate-950/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h4 className="text-sm font-medium text-white">Export Current Accounts</h4>
-              <label className="mt-1.5 flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
+              <label className="mt-1.5 flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={includeKeys}
                   onChange={(e) => setIncludeKeys(e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-900 text-indigo-500"
+                  className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-400"
                 />
                 Include raw API keys in export file
               </label>
             </div>
             <button
+              type="button"
               onClick={handleExport}
               disabled={busy}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
               Download JSON
             </button>
           </div>
 
-          <div className="space-y-2">
+          <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-medium text-white">Bulk Import JSON</label>
+              <label htmlFor="bulk-json" className="text-sm font-medium text-white">
+                Bulk Import JSON
+              </label>
               <button
                 type="button"
                 onClick={() => setJsonText(SAMPLE_JSON)}
-                className="text-xs font-medium text-indigo-400 hover:text-indigo-300"
+                className="rounded-lg px-2 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/15 hover:text-indigo-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
               >
                 Load Sample Template
               </button>
             </div>
             <textarea
+              id="bulk-json"
               rows={9}
               placeholder='Paste JSON array of accounts, e.g. [{"label": "Pro #1", "email": "a@gmail.com"}]'
               value={jsonText}
               onChange={(e) => setJsonText(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3.5 font-mono text-xs text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3.5 font-mono text-xs text-slate-200 placeholder-slate-400 focus-visible:outline-none focus-visible:border-indigo-400 focus-visible:ring-2 focus-visible:ring-indigo-500/40"
             />
           </div>
+        </div>
 
-          <div className="flex items-center justify-end gap-3 border-t border-slate-800 pt-4">
-            <button
-              onClick={onClose}
-              className="rounded-xl border border-slate-700 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800"
-            >
-              Close
-            </button>
-            <button
-              onClick={handleImport}
-              disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
-            >
-              <Upload className="h-4 w-4" />
-              Import Accounts
-            </button>
-          </div>
+        {/* Pinned Footer */}
+        <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-800 bg-slate-950/60 px-6 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] sm:min-h-0 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={handleImport}
+            disabled={busy}
+            className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:opacity-50"
+          >
+            <Upload className="h-4 w-4" />
+            Import Accounts
+          </button>
         </div>
       </div>
     </div>
