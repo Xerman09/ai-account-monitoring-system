@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Loader2,
   SlidersHorizontal,
+  HelpCircle,
 } from 'lucide-react';
 import { api, formatTokens } from '../lib/api.js';
 
@@ -73,7 +74,7 @@ const STEPS = [
 const INPUT_CLS =
   'w-full rounded-md border border-zinc-800 bg-[#09090b] px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus-visible:outline-none focus-visible:border-zinc-500 focus-visible:ring-2 focus-visible:ring-zinc-400/30';
 
-export default function AccountModal({ account, onClose, onSave }) {
+export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }) {
   const isEdit = Boolean(account);
   const [mode, setMode] = useState(isEdit ? 'manual' : 'quick_key'); // quick_key | manual
   const [step, setStep] = useState(1);
@@ -367,9 +368,21 @@ export default function AccountModal({ account, onClose, onSave }) {
               )}
 
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="quick-apikey" className="text-xs font-medium text-zinc-300">
-                  Gemini API Key *
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="quick-apikey" className="text-xs font-medium text-zinc-300">
+                    Gemini API Key *
+                  </label>
+                  {onOpenKeyHelp && (
+                    <button
+                      type="button"
+                      onClick={onOpenKeyHelp}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1 py-0.5"
+                    >
+                      <HelpCircle className="h-3 w-3" />
+                      How to get a key?
+                    </button>
+                  )}
+                </div>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     id="quick-apikey"
@@ -760,11 +773,23 @@ export default function AccountModal({ account, onClose, onSave }) {
                         <KeyRound className="h-3.5 w-3.5 text-zinc-400" />
                         Gemini API Key (Optional — enables health checks &amp; proxy)
                       </label>
-                      {isEdit && account.has_api_key && (
-                        <span className="text-[11px] font-mono text-emerald-400">
-                          Saved: {account.api_key_masked}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {isEdit && account.has_api_key && (
+                          <span className="text-[11px] font-mono text-emerald-400">
+                            Saved: {account.api_key_masked}
+                          </span>
+                        )}
+                        {onOpenKeyHelp && (
+                          <button
+                            type="button"
+                            onClick={onOpenKeyHelp}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1 py-0.5"
+                          >
+                            <HelpCircle className="h-3 w-3" />
+                            How to get a key?
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <input
                       id="acc-apikey"

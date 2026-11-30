@@ -13,7 +13,7 @@ import {
   Upload,
   ListFilter,
   ArrowUpDown,
-  ArrowUpRight,
+  HelpCircle,
 } from 'lucide-react';
 import { api, formatTokens, formatCountdown, formatTimeAgo } from './lib/api.js';
 import AccountModal from './components/AccountModal.jsx';
@@ -21,6 +21,7 @@ import LogUsageModal from './components/LogUsageModal.jsx';
 import ImportExportModal from './components/ImportExportModal.jsx';
 import ProxyGuideTab from './components/ProxyGuideTab.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
+import ApiKeyHelpModal from './components/ApiKeyHelpModal.jsx';
 
 const STATUS_META = {
   active: { label: 'Active', dot: 'bg-emerald-400', text: 'text-emerald-400' },
@@ -77,6 +78,7 @@ export default function App() {
   const [loggingAccount, setLoggingAccount] = useState(null);
   const [logDefaultCooldown, setLogDefaultCooldown] = useState(false);
   const [showImportExport, setShowImportExport] = useState(false);
+  const [showKeyHelp, setShowKeyHelp] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [checkingId, setCheckingId] = useState(null);
@@ -290,6 +292,16 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowKeyHelp(true)}
+              aria-label="How to get a Gemini API key"
+              title="How to get an API key"
+              className={`inline-flex min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-0 items-center justify-center gap-1.5 rounded-md border border-zinc-800 bg-[#111113] px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100 transition ${FOCUS_RING}`}
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">API Key Help</span>
+            </button>
             <button
               type="button"
               onClick={() => fetchAll(true)}
@@ -948,6 +960,7 @@ export default function App() {
             setEditingAccount(null);
           }}
           onSave={handleSaveAccount}
+          onOpenKeyHelp={() => setShowKeyHelp(true)}
         />
       )}
 
@@ -978,6 +991,8 @@ export default function App() {
           onCancel={() => setDeletingAccount(null)}
         />
       )}
+
+      {showKeyHelp && <ApiKeyHelpModal onClose={() => setShowKeyHelp(false)} />}
 
       {/* Accessible Toast */}
       {toast && (
