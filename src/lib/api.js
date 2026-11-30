@@ -15,6 +15,8 @@ export const api = {
   getAccounts: () => request('/api/accounts'),
   createAccount: (payload) =>
     request('/api/accounts', { method: 'POST', body: JSON.stringify(payload) }),
+  inspectKey: (apiKey) =>
+    request('/api/accounts/inspect-key', { method: 'POST', body: JSON.stringify({ api_key: apiKey }) }),
   updateAccount: (id, payload) =>
     request(`/api/accounts/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteAccount: (id) => request(`/api/accounts/${id}`, { method: 'DELETE' }),

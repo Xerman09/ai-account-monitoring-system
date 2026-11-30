@@ -235,8 +235,9 @@ app.post('/api/accounts', (req, res) => {
       token_limit, tokens_used, prompt_tokens_used, output_tokens_used,
       requests_limit, requests_used, quota_window_hours, quota_reset_at,
       auto_reset, renewal_date, monthly_cost, api_key, preferred_model,
+      last_checked_at, last_health_status, last_health_message,
       tags, notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const result = stmt.run(
@@ -258,6 +259,9 @@ app.post('/api/accounts', (req, res) => {
     Math.max(0, Number(body.monthly_cost ?? 19.99)),
     String(body.api_key || '').trim(),
     String(body.preferred_model || 'gemini-2.5-pro').trim(),
+    body.last_checked_at || null,
+    String(body.last_health_status || 'untested').trim(),
+    String(body.last_health_message || '').trim(),
     tagsStr,
     String(body.notes || '').trim(),
     nowIso,
@@ -266,6 +270,114 @@ app.post('/api/accounts', (req, res) => {
 
   const created = formatAccount(getAccountRow(result.lastInsertRowid));
   res.status(201).json(created);
+});
+
+// --- Auto-Detect / Inspect Gemini API Key ---
+app.post('/api/accounts/inspect-key', async (req, res) => {
+  const rawKey = String(req.body?.api_key || '').trim();
+  if (!rawKey) {
+    return res.status(400).json({ error: 'API key is required.' });
+  }
+
+  const startedAt = Date.now();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    const url = `${GEMINI_UPSTREAM}/v1beta/models?pageSize=100&key=${encodeURIComponent(rawKey)}`;
+    const response = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    const latencyMs = Date.now() - startedAt;
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const msg =
+        data?.error?.message ||
+        (response.status === 429
+          ? 'Rate limited (429 Too Many Requests)'
+          : `Invalid or restricted API key (HTTP ${response.status})`);
+      return res.status(response.status).json({
+        valid: false,
+        health_status: response.status === 429 ? 'rate_limited' : 'invalid_key',
+        latency_ms: latencyMs,
+        error: msg,
+      });
+    }
+
+    const allModels = Array.isArray(data?.models) ? data.models : [];
+    const generativeModels = allModels
+      .filter((m) =>
+        Array.isArray(m.supportedGenerationMethods)
+          ? m.supportedGenerationMethods.includes('generateContent')
+          : true
+      )
+      .map((m) => ({
+        id: String(m.name || '').replace(/^models\//, ''),
+        displayName: m.displayName || String(m.name || '').replace(/^models\//, ''),
+        inputTokenLimit: Number(m.inputTokenLimit) || 0,
+        outputTokenLimit: Number(m.outputTokenLimit) || 0,
+      }))
+      .filter((m) => m.id);
+
+    const priority = [
+      'gemini-2.5-pro',
+      'gemini-2.5-flash',
+      'gemini-2.0-flash',
+      'gemini-1.5-pro',
+      'gemini-1.5-flash',
+    ];
+    let recommended = null;
+    for (const p of priority) {
+      const hit = generativeModels.find((m) => m.id === p || m.id.startsWith(`${p}-`));
+      if (hit) {
+        recommended = hit;
+        break;
+      }
+    }
+    if (!recommended) {
+      recommended =
+        generativeModels.find((m) => m.id.includes('gemini')) ||
+        generativeModels[0] || {
+          id: 'gemini-2.5-flash',
+          displayName: 'Gemini 2.5 Flash',
+          inputTokenLimit: 1000000,
+          outputTokenLimit: 65536,
+        };
+    }
+
+    const suffix = rawKey.length >= 4 ? rawKey.slice(-4) : rawKey;
+    return res.json({
+      valid: true,
+      health_status: 'ok',
+      health_message: `Verified (${generativeModels.length} models unlocked)`,
+      checked_at: new Date().toISOString(),
+      latency_ms: latencyMs,
+      models_count: generativeModels.length,
+      recommended_model: recommended.id,
+      models: generativeModels.slice(0, 40),
+      suggested: {
+        label: `Gemini API ••••${suffix}`,
+        account_type: 'api_key',
+        plan_tier: 'Gemini API',
+        token_limit: recommended.inputTokenLimit || 1000000,
+        requests_limit: 1500,
+        quota_window_hours: 24,
+        monthly_cost: 0,
+        preferred_model: recommended.id,
+      },
+    });
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    const msg =
+      err?.name === 'AbortError'
+        ? 'Request to Google Gemini API timed out (10s)'
+        : err.message || 'Network error while verifying API key';
+    return res.status(502).json({
+      valid: false,
+      health_status: 'error',
+      latency_ms: latencyMs,
+      error: msg,
+    });
+  }
 });
 
 app.put('/api/accounts/:id', (req, res) => {
