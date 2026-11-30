@@ -23,6 +23,8 @@ import ProxyGuideTab from './components/ProxyGuideTab.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
 import ApiKeyHelpModal from './components/ApiKeyHelpModal.jsx';
 import ModelsOverviewTab from './components/ModelsOverviewTab.jsx';
+import QuotaRingPanel from './components/QuotaRingPanel.jsx';
+import SyncPoolModal from './components/SyncPoolModal.jsx';
 
 const STATUS_META = {
   active: { label: 'Active', dot: 'bg-emerald-400', text: 'text-emerald-400' },
@@ -79,8 +81,7 @@ export default function App() {
   const [loggingAccount, setLoggingAccount] = useState(null);
   const [logDefaultCooldown, setLogDefaultCooldown] = useState(false);
   const [logDefaultModel, setLogDefaultModel] = useState('');
-  const [addingModelAccountId, setAddingModelAccountId] = useState(null);
-  const [newModelId, setNewModelId] = useState('');
+  const [syncingPool, setSyncingPool] = useState(null);
   const [showImportExport, setShowImportExport] = useState(false);
   const [showKeyHelp, setShowKeyHelp] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(null);
@@ -234,6 +235,13 @@ export default function App() {
     setLoggingAccount(null);
     setLogDefaultModel('');
     showToast(`Synced model quota to ${payload.remaining_percent}%`, 'success');
+    await fetchAll(true);
+  };
+
+  const handleSyncPool = async (accountId, poolKey, payload) => {
+    await api.syncQuotaPool(accountId, poolKey, payload);
+    setSyncingPool(null);
+    showToast(`Updated limit to ${payload.remaining_percent}%`, 'success');
     await fetchAll(true);
   };
 
@@ -726,321 +734,12 @@ export default function App() {
                           </div>
                         </div>
 
-                        {/* Quota Meter */}
-                        <div className="space-y-2">
-                          <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
-                            <div className="flex items-baseline gap-2">
-                              <span className="text-lg font-semibold text-zinc-100">
-                                {formatTokens(acc.tokens_remaining)}
-                              </span>
-                              <span className="text-xs text-zinc-400">
-                                / {formatTokens(acc.token_limit)}
-                              </span>
-                            </div>
-                            <span className="text-xs text-zinc-300">{remainingPct}% left</span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                            <div
-                              className={`h-full transition-all duration-300 ${getRemainingBarColor(
-                                remainingPct
-                              )}`}
-                              style={{ width: `${remainingPct}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        {/* Structured Key-Value Telemetry Row */}
-                        <dl className="grid grid-cols-3 gap-2 rounded-md border border-zinc-800/80 bg-[#0c0c0e] px-3 py-2 text-[11px]">
-                          <div className="min-w-0">
-                            <dt className="text-zinc-500">Reset</dt>
-                            <dd className="mt-0.5 font-mono tabular-nums text-zinc-200 truncate">
-                              {countdown ? (
-                                <span className="text-amber-400">{countdown}</span>
-                              ) : (
-                                `${acc.quota_window_hours}h window`
-                              )}
-                            </dd>
-                          </div>
-                          <div className="min-w-0">
-                            <dt className="text-zinc-500">Requests</dt>
-                            <dd className="mt-0.5 font-mono tabular-nums text-zinc-200 truncate">
-                              {acc.requests_used}
-                              {acc.requests_limit > 0 && (
-                                <span className="text-zinc-500"> / {acc.requests_limit}</span>
-                              )}
-                            </dd>
-                          </div>
-                          <div className="min-w-0">
-                            <dt className="text-zinc-500">
-                              {acc.renewal_date ? 'Renewal' : 'API Health'}
-                            </dt>
-                            <dd className="mt-0.5 font-mono tabular-nums truncate">
-                              {acc.renewal_date ? (
-                                <span
-                                  className={
-                                    acc.days_until_renewal !== null && acc.days_until_renewal <= 7
-                                      ? 'text-red-400'
-                                      : 'text-zinc-200'
-                                  }
-                                >
-                                  {acc.renewal_date}
-                                </span>
-                              ) : acc.has_api_key ? (
-                                <span
-                                  className={
-                                    acc.last_health_status === 'ok'
-                                      ? 'text-emerald-400'
-                                      : acc.last_health_status === 'untested'
-                                        ? 'text-zinc-400'
-                                        : 'text-red-400'
-                                  }
-                                >
-                                  {acc.last_health_status === 'ok'
-                                    ? 'Healthy'
-                                    : acc.last_health_status}
-                                </span>
-                              ) : (
-                                <span className="text-zinc-500">—</span>
-                              )}
-                            </dd>
-                          </div>
-                        </dl>
-
-                        {/* Per-Model Quota Breakdown (Antigravity-style) */}
-                        <div className="space-y-2 border-t border-zinc-800/80 pt-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
-                              Model Quotas
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleApplyAntigravityModels(acc)}
-                                title="Load Antigravity model lineup (Gemini 3.1 Pro, Gemini 3 Flash, Claude 4.6, GPT-OSS)"
-                                className="text-[11px] font-mono text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1"
-                              >
-                                + AGY Models
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAddingModelAccountId(
-                                    addingModelAccountId === acc.id ? null : acc.id
-                                  );
-                                  setNewModelId('');
-                                }}
-                                className="text-[11px] font-mono text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1"
-                              >
-                                {addingModelAccountId === acc.id ? 'Cancel' : '+ Custom'}
-                              </button>
-                            </div>
-                          </div>
-
-                          {addingModelAccountId === acc.id && (
-                            <div className="flex gap-1.5">
-                              <input
-                                type="text"
-                                placeholder="e.g. gemini-2.5-flash-lite"
-                                value={newModelId}
-                                onChange={(e) => setNewModelId(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    handleAddModel(acc.id);
-                                  }
-                                }}
-                                className="flex-1 rounded border border-zinc-700 bg-[#09090b] px-2.5 py-1 font-mono text-xs text-zinc-100 placeholder-zinc-500 focus-visible:outline-none focus-visible:border-zinc-500"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleAddModel(acc.id)}
-                                className="rounded bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-950 hover:bg-white"
-                              >
-                                Add
-                              </button>
-                            </div>
-                          )}
-
-                          <div className="space-y-2">
-                            {(acc.models || []).map((m) => {
-                              const mCountdown = formatCountdown(m.quota_reset_at, nowMs);
-                              const mDot =
-                                m.status === 'active'
-                                  ? 'bg-emerald-400'
-                                  : m.status === 'cooldown'
-                                    ? 'bg-amber-400'
-                                    : 'bg-red-500';
-                              return (
-                                <div key={m.id} className="space-y-1">
-                                  <div className="flex items-center justify-between gap-2 text-xs">
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${mDot}`} />
-                                      <span className="text-zinc-200 truncate font-medium">
-                                        {m.display_name || m.model_id}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums shrink-0">
-                                      {mCountdown && (
-                                        <span className="text-amber-400">{mCountdown}</span>
-                                      )}
-                                      <span className="text-zinc-200">{m.remaining_percent}%</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setLogDefaultCooldown(false);
-                                          setLogDefaultModel(m.model_id);
-                                          setLoggingAccount(acc);
-                                        }}
-                                        title={`Log usage for ${m.model_id}`}
-                                        className="rounded px-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                                      >
-                                        +
-                                      </button>
-                                      {m.tokens_used > 0 || m.status !== 'active' ? (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleResetSingleModel(acc.id, m.id, m.model_id)
-                                          }
-                                          title={`Reset ${m.model_id}`}
-                                          className="rounded px-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                                        >
-                                          ↺
-                                        </button>
-                                      ) : null}
-                                    </div>
-                                  </div>
-                                  <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800">
-                                    <div
-                                      className={`h-full transition-all duration-300 ${getRemainingBarColor(
-                                        m.remaining_percent
-                                      )}`}
-                                      style={{ width: `${m.remaining_percent}%` }}
-                                    />
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Per-Model Quota Breakdown (Antigravity-style) */}
-                        <div className="space-y-2 border-t border-zinc-800/80 pt-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
-                              Model Quotas
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleApplyAntigravityModels(acc)}
-                                title="Load Antigravity model lineup (Gemini 3.1 Pro, Gemini 3 Flash, Claude 4.6, GPT-OSS)"
-                                className="text-[11px] font-mono text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1"
-                              >
-                                + AGY Models
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAddingModelAccountId(
-                                    addingModelAccountId === acc.id ? null : acc.id
-                                  );
-                                  setNewModelId('');
-                                }}
-                                className="text-[11px] font-mono text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1"
-                              >
-                                {addingModelAccountId === acc.id ? 'Cancel' : '+ Custom'}
-                              </button>
-                            </div>
-                          </div>
-
-                          {addingModelAccountId === acc.id && (
-                            <div className="flex gap-1.5">
-                              <input
-                                type="text"
-                                placeholder="e.g. gemini-2.5-flash-lite"
-                                value={newModelId}
-                                onChange={(e) => setNewModelId(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    handleAddModel(acc.id);
-                                  }
-                                }}
-                                className="flex-1 rounded border border-zinc-700 bg-[#09090b] px-2.5 py-1 font-mono text-xs text-zinc-100 placeholder-zinc-500 focus-visible:outline-none focus-visible:border-zinc-500"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => handleAddModel(acc.id)}
-                                className="rounded bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-950 hover:bg-white"
-                              >
-                                Add
-                              </button>
-                            </div>
-                          )}
-
-                          <div className="space-y-2">
-                            {(acc.models || []).map((m) => {
-                              const mCountdown = formatCountdown(m.quota_reset_at, nowMs);
-                              const mDot =
-                                m.status === 'active'
-                                  ? 'bg-emerald-400'
-                                  : m.status === 'cooldown'
-                                    ? 'bg-amber-400'
-                                    : 'bg-red-500';
-                              return (
-                                <div key={m.id} className="space-y-1">
-                                  <div className="flex items-center justify-between gap-2 text-xs">
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${mDot}`} />
-                                      <span className="text-zinc-200 truncate font-medium">
-                                        {m.display_name || m.model_id}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums shrink-0">
-                                      {mCountdown && (
-                                        <span className="text-amber-400">{mCountdown}</span>
-                                      )}
-                                      <span className="text-zinc-200">{m.remaining_percent}%</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setLogDefaultCooldown(false);
-                                          setLogDefaultModel(m.model_id);
-                                          setLoggingAccount(acc);
-                                        }}
-                                        title={`Log usage for ${m.model_id}`}
-                                        className="rounded px-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                                      >
-                                        +
-                                      </button>
-                                      {m.tokens_used > 0 || m.status !== 'active' ? (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleResetSingleModel(acc.id, m.id, m.model_id)
-                                          }
-                                          title={`Reset ${m.model_id}`}
-                                          className="rounded px-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                                        >
-                                          ↺
-                                        </button>
-                                      ) : null}
-                                    </div>
-                                  </div>
-                                  <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800">
-                                    <div
-                                      className={`h-full transition-all duration-300 ${getRemainingBarColor(
-                                        m.remaining_percent
-                                      )}`}
-                                      style={{ width: `${m.remaining_percent}%` }}
-                                    />
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
+                        {/* Antigravity Weekly & 5-Hour Circular Ring Quotas */}
+                        <QuotaRingPanel
+                          account={acc}
+                          nowMs={nowMs}
+                          onSelectPool={(account, pool) => setSyncingPool({ account, pool })}
+                        />
 
                         {/* Optional Tags & Notes */}
                         {(acc.tags?.length > 0 || acc.notes) && (
@@ -1282,6 +981,15 @@ export default function App() {
           busy={deletingBusy}
           onConfirm={handleConfirmDelete}
           onCancel={() => setDeletingAccount(null)}
+        />
+      )}
+
+      {syncingPool && (
+        <SyncPoolModal
+          account={syncingPool.account}
+          pool={syncingPool.pool}
+          onClose={() => setSyncingPool(null)}
+          onSave={handleSyncPool}
         />
       )}
 
