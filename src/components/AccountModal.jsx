@@ -76,7 +76,11 @@ const INPUT_CLS =
 
 export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }) {
   const isEdit = Boolean(account);
-  const [mode, setMode] = useState(isEdit ? 'manual' : 'quick_key'); // quick_key | manual
+  const [mode, setMode] = useState(
+    !isEdit || account?.has_api_key || account?.account_type === 'api_key'
+      ? 'quick_key'
+      : 'manual'
+  ); // quick_key | manual
   const [step, setStep] = useState(1);
 
   const [form, setForm] = useState({
@@ -152,13 +156,14 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
   const handleQuickAddSubmit = async (e) => {
     e.preventDefault();
     const key = form.api_key.trim();
-    if (!key) {
+
+    if (!isEdit && !key) {
       setError('Paste a Gemini API key first.');
       return;
     }
 
     let info = detected;
-    if (!info) {
+    if (key && !info) {
       info = await runInspect();
       if (!info) return;
     }
@@ -166,8 +171,32 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
     setSaving(true);
     setError('');
     try {
-      const chosenModel = form.preferred_model || info.recommended_model;
-      const modelObj = info.models?.find((m) => m.id === chosenModel);
+      const chosenModel = form.preferred_model || info?.recommended_model || 'gemini-2.5-pro';
+      const modelObj = info?.models?.find((m) => m.id === chosenModel);
+
+      if (isEdit) {
+        const payload = {
+          label: form.label.trim() || account.label,
+          email: form.email.trim(),
+          status: form.status,
+          preferred_model: chosenModel,
+          notes: form.notes.trim(),
+        };
+        if (key) {
+          payload.api_key = key;
+        }
+        if (info) {
+          payload.last_checked_at = info.checked_at;
+          payload.last_health_status = info.health_status;
+          payload.last_health_message = info.health_message;
+          if (modelObj?.inputTokenLimit) {
+            payload.token_limit = modelObj.inputTokenLimit;
+          }
+        }
+        await onSave(payload);
+        return;
+      }
+
       const payload = {
         label: form.label.trim() || info.suggested.label,
         email: form.email.trim(),
@@ -258,7 +287,9 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
               </h2>
               <p className="text-xs font-mono text-zinc-400">
                 {mode === 'quick_key'
-                  ? 'Paste a Gemini API key to verify and auto-fill'
+                  ? isEdit
+                    ? 'Quick edit account details or rotate API key'
+                    : 'Paste a Gemini API key to verify and auto-fill'
                   : `Step ${step} / ${STEPS.length} — ${STEPS[step - 1].title}`}
               </p>
             </div>
@@ -272,41 +303,39 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
             </button>
           </div>
 
-          {/* Mode Switcher (only when adding a new account) */}
-          {!isEdit && (
-            <div className="grid grid-cols-2 gap-1.5 rounded-md border border-zinc-800 bg-[#09090b] p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('quick_key');
-                  setError('');
-                }}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 ${
-                  mode === 'quick_key'
-                    ? 'bg-zinc-100 text-zinc-950 font-semibold'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                API Key (Auto-Detect)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('manual');
-                  setError('');
-                }}
-                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 ${
-                  mode === 'manual'
-                    ? 'bg-zinc-100 text-zinc-950 font-semibold'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                Manual / Subscription
-              </button>
-            </div>
-          )}
+          {/* Mode Switcher */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-md border border-zinc-800 bg-[#09090b] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('quick_key');
+                setError('');
+              }}
+              className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 ${
+                mode === 'quick_key'
+                  ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              {isEdit ? 'Quick Edit (API Key)' : 'API Key (Auto-Detect)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('manual');
+                setError('');
+              }}
+              className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 ${
+                mode === 'manual'
+                  ? 'bg-zinc-100 text-zinc-950 font-semibold'
+                  : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {isEdit ? 'Full Settings (Quotas)' : 'Manual / Subscription'}
+            </button>
+          </div>
 
           {/* Manual Stepper */}
           {mode === 'manual' && (
@@ -368,28 +397,39 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
               )}
 
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="quick-apikey" className="text-xs font-medium text-zinc-300">
-                    Gemini API Key *
+                    {isEdit ? 'Replace Gemini API Key (optional)' : 'Gemini API Key *'}
                   </label>
-                  {onOpenKeyHelp && (
-                    <button
-                      type="button"
-                      onClick={onOpenKeyHelp}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1 py-0.5"
-                    >
-                      <HelpCircle className="h-3 w-3" />
-                      How to get a key?
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {isEdit && account.has_api_key && (
+                      <span className="font-mono text-[11px] text-emerald-400">
+                        Saved: {account.api_key_masked}
+                      </span>
+                    )}
+                    {onOpenKeyHelp && (
+                      <button
+                        type="button"
+                        onClick={onOpenKeyHelp}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1 py-0.5"
+                      >
+                        <HelpCircle className="h-3 w-3" />
+                        How to get a key?
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     id="quick-apikey"
                     type="password"
-                    required
-                    autoFocus
-                    placeholder="AIzaSy..."
+                    required={!isEdit}
+                    autoFocus={!isEdit}
+                    placeholder={
+                      isEdit && account.has_api_key
+                        ? 'Leave blank to keep existing API key'
+                        : 'AIzaSy...'
+                    }
                     value={form.api_key}
                     onChange={(e) => {
                       setForm({ ...form, api_key: e.target.value });
@@ -455,6 +495,40 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
                 </div>
               )}
 
+              {isEdit && !detected && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="quick-edit-status" className="text-xs font-medium text-zinc-300">
+                      Status
+                    </label>
+                    <select
+                      id="quick-edit-status"
+                      value={form.status}
+                      onChange={(e) => setForm({ ...form, status: e.target.value })}
+                      className={INPUT_CLS}
+                    >
+                      <option value="active">Active</option>
+                      <option value="cooldown">Cooldown</option>
+                      <option value="exhausted">Exhausted</option>
+                      <option value="paused">Paused</option>
+                      <option value="expired">Expired</option>
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="quick-edit-model" className="text-xs font-medium text-zinc-300">
+                      Preferred Model
+                    </label>
+                    <input
+                      id="quick-edit-model"
+                      type="text"
+                      value={form.preferred_model}
+                      onChange={(e) => setForm({ ...form, preferred_model: e.target.value })}
+                      className={`${INPUT_CLS} font-mono text-xs`}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-zinc-800 pt-5">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="quick-label" className="text-xs font-medium text-zinc-300">
@@ -510,7 +584,7 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
                 <button
                   type="submit"
                   form="quick-key-form"
-                  disabled={saving || inspecting || !form.api_key.trim()}
+                  disabled={saving || inspecting || (!isEdit && !form.api_key.trim())}
                   className="inline-flex min-h-[44px] sm:min-h-[34px] items-center gap-1.5 rounded-md bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 disabled:opacity-50"
                 >
                   {saving || inspecting ? (
@@ -518,6 +592,8 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       {inspecting ? 'Verifying...' : 'Saving...'}
                     </>
+                  ) : isEdit ? (
+                    'Save Changes'
                   ) : detected ? (
                     'Add Account'
                   ) : (
@@ -899,6 +975,16 @@ export default function AccountModal({ account, onClose, onSave, onOpenKeyHelp }
               </div>
 
               <div className="flex items-center gap-2">
+                {isEdit && step < 3 && (
+                  <button
+                    type="submit"
+                    form="account-wizard-form"
+                    disabled={saving}
+                    className="min-h-[44px] sm:min-h-[34px] rounded-md border border-zinc-700 bg-zinc-900 px-3.5 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 disabled:opacity-50"
+                  >
+                    {saving ? 'Saving...' : 'Save Changes'}
+                  </button>
+                )}
                 {step < 3 ? (
                   <button
                     type="button"
