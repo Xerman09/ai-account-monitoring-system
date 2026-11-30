@@ -223,6 +223,20 @@ export default function App() {
     await fetchAll(true);
   };
 
+  const handleApplyAntigravityModels = async (acc) => {
+    await api.applyAntigravityModels(acc.id);
+    showToast(`Added Antigravity model lineup to "${acc.label}"`, 'success');
+    await fetchAll(true);
+  };
+
+  const handleSetModelQuota = async (accountId, modelQuotaId, payload) => {
+    await api.setModelQuota(accountId, modelQuotaId, payload);
+    setLoggingAccount(null);
+    setLogDefaultModel('');
+    showToast(`Synced model quota to ${payload.remaining_percent}%`, 'success');
+    await fetchAll(true);
+  };
+
   const handleHealthCheck = async (acc) => {
     setCheckingId(acc.id);
     try {
@@ -303,10 +317,10 @@ export default function App() {
             </div>
             <div className="flex items-baseline gap-2.5 min-w-0">
               <h1 className="text-sm sm:text-base font-semibold tracking-tight text-zinc-100 truncate">
-                Gemini Monitor
+                Antigravity Monitor
               </h1>
               <span className="hidden md:inline font-mono text-[11px] text-zinc-500">
-                / fleet &amp; proxy
+                / token &amp; quota hub
               </span>
             </div>
           </div>
@@ -794,22 +808,32 @@ export default function App() {
 
                         {/* Per-Model Quota Breakdown (Antigravity-style) */}
                         <div className="space-y-2 border-t border-zinc-800/80 pt-3">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                               Model Quotas
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAddingModelAccountId(
-                                  addingModelAccountId === acc.id ? null : acc.id
-                                );
-                                setNewModelId('');
-                              }}
-                              className="text-[11px] font-mono text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1"
-                            >
-                              {addingModelAccountId === acc.id ? 'Cancel' : '+ Model'}
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleApplyAntigravityModels(acc)}
+                                title="Load Antigravity model lineup (Gemini 3.1 Pro, Gemini 3 Flash, Claude 4.6, GPT-OSS)"
+                                className="text-[11px] font-mono text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1"
+                              >
+                                + AGY Models
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddingModelAccountId(
+                                    addingModelAccountId === acc.id ? null : acc.id
+                                  );
+                                  setNewModelId('');
+                                }}
+                                className="text-[11px] font-mono text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1"
+                              >
+                                {addingModelAccountId === acc.id ? 'Cancel' : '+ Custom'}
+                              </button>
+                            </div>
                           </div>
 
                           {addingModelAccountId === acc.id && (
@@ -1120,6 +1144,7 @@ export default function App() {
             setLogDefaultModel('');
           }}
           onSubmit={handleLogUsage}
+          onSetModelQuota={handleSetModelQuota}
         />
       )}
 
