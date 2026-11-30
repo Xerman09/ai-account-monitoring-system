@@ -658,9 +658,93 @@ app.post('/api/accounts/:id/reset-quota', (req, res) => {
   ).run(nowIso, existing.id);
 
   db.prepare(
+    `UPDATE quota_pools
+     SET remaining_percent = 100,
+         refresh_at = NULL,
+         updated_at = ?
+     WHERE account_id = ?`
+  ).run(nowIso, existing.id);
+
+  db.prepare(
     `INSERT INTO usage_logs (account_id, source, model, prompt_tokens, output_tokens, total_tokens, requests_delta, status_code, latency_ms, note, created_at)
      VALUES (?, 'reset', '', 0, 0, 0, 0, 200, 0, ?, ?)`
-  ).run(existing.id, 'Manual quota reset (all models)', nowIso);
+  ).run(existing.id, 'Manual quota reset (all pools & models)', nowIso);
+
+  res.json(formatAccount(getAccountRow(existing.id)));
+});
+
+// --- Antigravity Weekly / 5-Hour Quota Pool Sync ---
+app.post('/api/accounts/:id/pools/:poolKey', (req, res) => {
+  const existing = getAccountRow(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  const poolKey = String(req.params.poolKey || '').trim();
+  const formatted = formatAccount(existing); // ensures pools are seeded
+  const pool = db
+    .prepare('SELECT * FROM quota_pools WHERE account_id = ? AND pool_key = ?')
+    .get(existing.id, poolKey);
+  if (!pool) {
+    return res.status(404).json({ error: `Quota pool "${poolKey}" not found.` });
+  }
+
+  const body = req.body || {};
+  const pct = Math.min(100, Math.max(0, Math.round(Number(body.remaining_percent ?? 100))));
+  const days = Math.max(0, Number(body.days) || 0);
+  const hours = Math.max(0, Number(body.hours) || 0);
+  const minutes = Math.max(0, Number(body.minutes) || 0);
+  const totalMs = (days * 86400 + hours * 3600 + minutes * 60) * 1000;
+  const nowIso = new Date().toISOString();
+
+  let refreshAt = null;
+  if (pct < 100) {
+    if (totalMs > 0) {
+      refreshAt = new Date(Date.now() + totalMs).toISOString();
+    } else if (pool.refresh_at) {
+      refreshAt = pool.refresh_at;
+    } else {
+      const defaultHours = pool.window_type === 'weekly' ? 168 : 5;
+      refreshAt = new Date(Date.now() + defaultHours * 3600 * 1000).toISOString();
+    }
+  }
+
+  db.prepare(
+    `UPDATE quota_pools
+     SET remaining_percent = ?,
+         refresh_at = ?,
+         updated_at = ?
+     WHERE id = ?`
+  ).run(pct, refreshAt, nowIso, pool.id);
+
+  // Sync account-level status & remaining tokens roughly from the 5h & weekly pools
+  const pools = db
+    .prepare('SELECT remaining_percent, refresh_at FROM quota_pools WHERE account_id = ?')
+    .all(existing.id);
+  const avgPct =
+    pools.length > 0
+      ? pools.reduce((sum, p) => sum + Number(p.remaining_percent), 0) / pools.length
+      : 100;
+  const nextTokensUsed = Math.round((Number(existing.token_limit) || 1000000) * ((100 - avgPct) / 100));
+  const allExhausted = pools.length > 0 && pools.every((p) => Number(p.remaining_percent) <= 0);
+  const nextStatus = allExhausted ? 'exhausted' : existing.status === 'exhausted' ? 'active' : existing.status;
+
+  db.prepare(
+    `UPDATE accounts
+     SET tokens_used = ?,
+         status = ?,
+         updated_at = ?
+     WHERE id = ?`
+  ).run(nextTokensUsed, nextStatus, nowIso, existing.id);
+
+  db.prepare(
+    `INSERT INTO usage_logs (account_id, source, model, prompt_tokens, output_tokens, total_tokens, requests_delta, status_code, latency_ms, note, created_at)
+     VALUES (?, 'manual', ?, 0, 0, 0, 0, 200, 0, ?, ?)`
+  ).run(
+    existing.id,
+    pool.group_name,
+    `Synced ${pool.group_name} — ${pool.label} to ${pct}%`,
+    nowIso
+  );
 
   res.json(formatAccount(getAccountRow(existing.id)));
 });

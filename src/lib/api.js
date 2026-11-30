@@ -36,6 +36,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  syncQuotaPool: (id, poolKey, payload) =>
+    request(`/api/accounts/${id}/pools/${poolKey}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   healthCheck: (id) => request(`/api/accounts/${id}/health-check`, { method: 'POST' }),
   testPrompt: (id, payload) =>
     request(`/api/accounts/${id}/test-prompt`, { method: 'POST', body: JSON.stringify(payload) }),

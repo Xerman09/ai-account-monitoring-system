@@ -78,10 +78,71 @@ db.exec(`
     FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS quota_pools (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id INTEGER NOT NULL,
+    pool_key TEXT NOT NULL,
+    group_name TEXT NOT NULL,
+    window_type TEXT NOT NULL,
+    label TEXT NOT NULL,
+    remaining_percent REAL NOT NULL DEFAULT 100,
+    refresh_at TEXT DEFAULT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(account_id, pool_key),
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_usage_logs_account_id ON usage_logs(account_id);
   CREATE INDEX IF NOT EXISTS idx_usage_logs_created_at ON usage_logs(created_at DESC);
   CREATE INDEX IF NOT EXISTS idx_model_quotas_account_id ON model_quotas(account_id);
+  CREATE INDEX IF NOT EXISTS idx_quota_pools_account_id ON quota_pools(account_id);
 `);
+
+export const DEFAULT_QUOTA_POOLS = [
+  {
+    pool_key: 'gemini_weekly',
+    group_name: 'Gemini Models',
+    window_type: 'weekly',
+    label: 'Weekly Limit Remaining',
+  },
+  {
+    pool_key: 'gemini_5h',
+    group_name: 'Gemini Models',
+    window_type: 'five_hour',
+    label: 'Five Hour Limit Remaining',
+  },
+  {
+    pool_key: 'claude_gpt_weekly',
+    group_name: 'Claude and GPT models',
+    window_type: 'weekly',
+    label: 'Weekly Limit Remaining',
+  },
+  {
+    pool_key: 'claude_gpt_5h',
+    group_name: 'Claude and GPT models',
+    window_type: 'five_hour',
+    label: 'Five Hour Limit Remaining',
+  },
+];
+
+export function seedDefaultQuotaPools(accountRow) {
+  if (!accountRow) return;
+  const count = db
+    .prepare('SELECT COUNT(*) AS cnt FROM quota_pools WHERE account_id = ?')
+    .get(accountRow.id)?.cnt;
+  if (Number(count) >= 4) return;
+
+  const nowIso = new Date().toISOString();
+  const stmt = db.prepare(`
+    INSERT OR IGNORE INTO quota_pools (
+      account_id, pool_key, group_name, window_type, label,
+      remaining_percent, refresh_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, 100, NULL, ?)
+  `);
+  for (const p of DEFAULT_QUOTA_POOLS) {
+    stmt.run(accountRow.id, p.pool_key, p.group_name, p.window_type, p.label, nowIso);
+  }
+}
 
 export const DEFAULT_TRACKED_MODELS = [
   { model_id: 'gemini-3.1-pro-high', display_name: 'Gemini 3.1 Pro (High)', token_limit: 1000000, requests_limit: 100 },
@@ -223,6 +284,16 @@ export function processAutoResets() {
        AND quota_reset_at <= ?
        AND status IN ('active', 'cooldown', 'exhausted')`
   ).run(nowIso, nowIso);
+
+  // Also auto-refresh any Antigravity Weekly / 5-Hour quota pool whose refresh_at has passed
+  db.prepare(
+    `UPDATE quota_pools
+     SET remaining_percent = 100,
+         refresh_at = NULL,
+         updated_at = ?
+     WHERE refresh_at IS NOT NULL
+       AND refresh_at <= ?`
+  ).run(nowIso, nowIso);
 }
 
 export function formatAccount(row) {
@@ -255,6 +326,17 @@ export function formatAccount(row) {
     seedDefaultModelQuotas(row);
     modelRows = db
       .prepare('SELECT * FROM model_quotas WHERE account_id = ? ORDER BY id ASC')
+      .all(row.id);
+  }
+
+  let poolRows = db
+    .prepare('SELECT * FROM quota_pools WHERE account_id = ? ORDER BY id ASC')
+    .all(row.id);
+
+  if (poolRows.length < 4) {
+    seedDefaultQuotaPools(row);
+    poolRows = db
+      .prepare('SELECT * FROM quota_pools WHERE account_id = ? ORDER BY id ASC')
       .all(row.id);
   }
 
@@ -295,6 +377,16 @@ export function formatAccount(row) {
       : [],
     notes: row.notes || '',
     models: modelRows.map(formatModelQuota),
+    quota_pools: poolRows.map((p) => ({
+      id: p.id,
+      pool_key: p.pool_key,
+      group_name: p.group_name,
+      window_type: p.window_type,
+      label: p.label,
+      remaining_percent: Math.min(100, Math.max(0, Math.round(Number(p.remaining_percent) || 0))),
+      refresh_at: p.refresh_at || null,
+      updated_at: p.updated_at,
+    })),
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
