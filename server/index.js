@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 import {
   db,
   formatAccount,
+  formatModelQuota,
   processAutoResets,
   computeNextResetIso,
+  seedDefaultModelQuotas,
 } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -111,6 +113,73 @@ function recordUsageAndUpdateAccount(accountRow, {
     nowIso
   );
 
+  // Also update per-model quota row for this specific model
+  const targetModelId = String(model || accountRow.preferred_model || '').trim();
+  if (targetModelId) {
+    let mq = db
+      .prepare('SELECT * FROM model_quotas WHERE account_id = ? AND model_id = ?')
+      .get(accountRow.id, targetModelId);
+
+    if (!mq) {
+      db.prepare(
+        `INSERT INTO model_quotas (
+           account_id, model_id, display_name, status,
+           token_limit, tokens_used, requests_limit, requests_used,
+           quota_window_hours, quota_reset_at, updated_at
+         ) VALUES (?, ?, ?, 'active', ?, 0, ?, 0, ?, NULL, ?)`
+      ).run(
+        accountRow.id,
+        targetModelId,
+        targetModelId,
+        Math.max(0, Number(accountRow.token_limit) || 1000000),
+        Math.max(0, Number(accountRow.requests_limit) || 100),
+        Number(accountRow.quota_window_hours) || 5,
+        nowIso
+      );
+      mq = db
+        .prepare('SELECT * FROM model_quotas WHERE account_id = ? AND model_id = ?')
+        .get(accountRow.id, targetModelId);
+    }
+
+    if (mq) {
+      const nextModelTokens = (Number(mq.tokens_used) || 0) + tTokens;
+      const nextModelReqs = (Number(mq.requests_used) || 0) + reqDelta;
+      let nextModelStatus = mq.status || 'active';
+      let nextModelReset = mq.quota_reset_at;
+
+      if (!nextModelReset && (tTokens > 0 || reqDelta > 0)) {
+        nextModelReset = computeNextResetIso(mq.quota_window_hours);
+      }
+
+      if (markCooldown || statusCode === 429) {
+        nextModelStatus = 'cooldown';
+        if (Number(cooldownMinutes) > 0) {
+          nextModelReset = new Date(Date.now() + Number(cooldownMinutes) * 60 * 1000).toISOString();
+        } else if (!nextModelReset) {
+          nextModelReset = computeNextResetIso(mq.quota_window_hours);
+        }
+      } else if (
+        (Number(mq.token_limit) > 0 && nextModelTokens >= Number(mq.token_limit)) ||
+        (Number(mq.requests_limit) > 0 && nextModelReqs >= Number(mq.requests_limit))
+      ) {
+        nextModelStatus = 'exhausted';
+        if (!nextModelReset) {
+          nextModelReset = computeNextResetIso(mq.quota_window_hours);
+        }
+      }
+
+      db.prepare(
+        `UPDATE model_quotas
+         SET tokens_used = ?,
+             requests_used = ?,
+             status = ?,
+             quota_reset_at = ?,
+             updated_at = ?
+         WHERE id = ?`
+      ).run(nextModelTokens, nextModelReqs, nextModelStatus, nextModelReset, nowIso, mq.id);
+    }
+  }
+
   return formatAccount(getAccountRow(accountRow.id));
 }
 
@@ -180,6 +249,77 @@ app.get('/api/summary', (_req, res) => {
     )
     .get(todayStart.toISOString());
 
+  // Aggregate per-model summary across the fleet
+  const modelMap = new Map();
+  for (const acc of accounts) {
+    for (const m of acc.models || []) {
+      const key = m.model_id;
+      if (!modelMap.has(key)) {
+        modelMap.set(key, {
+          model_id: m.model_id,
+          display_name: m.display_name || m.model_id,
+          accounts_count: 0,
+          active_count: 0,
+          cooldown_count: 0,
+          exhausted_count: 0,
+          total_limit: 0,
+          total_used: 0,
+          active_remaining: 0,
+          best_account: null,
+          entries: [],
+        });
+      }
+      const bucket = modelMap.get(key);
+      bucket.accounts_count += 1;
+      bucket.total_limit += m.token_limit;
+      bucket.total_used += m.tokens_used;
+      const isEffectivelyActive = acc.status === 'active' && m.status === 'active';
+      if (isEffectivelyActive) {
+        bucket.active_count += 1;
+        bucket.active_remaining += m.tokens_remaining;
+      } else if (m.status === 'cooldown' || acc.status === 'cooldown') {
+        bucket.cooldown_count += 1;
+      } else if (m.status === 'exhausted' || acc.status === 'exhausted') {
+        bucket.exhausted_count += 1;
+      }
+
+      bucket.entries.push({
+        model_quota_id: m.id,
+        account_id: acc.id,
+        account_label: acc.label,
+        account_email: acc.email,
+        account_status: acc.status,
+        status: m.status,
+        token_limit: m.token_limit,
+        tokens_used: m.tokens_used,
+        tokens_remaining: m.tokens_remaining,
+        remaining_percent: m.remaining_percent,
+        requests_used: m.requests_used,
+        requests_limit: m.requests_limit,
+        quota_window_hours: m.quota_window_hours,
+        quota_reset_at: m.quota_reset_at,
+      });
+    }
+  }
+
+  const modelsOverview = Array.from(modelMap.values()).map((b) => {
+    b.entries.sort((a, c) => c.tokens_remaining - a.tokens_remaining);
+    const best = b.entries.find(
+      (e) => e.account_status === 'active' && e.status === 'active' && e.tokens_remaining > 0
+    );
+    b.best_account = best
+      ? {
+          account_id: best.account_id,
+          account_label: best.account_label,
+          tokens_remaining: best.tokens_remaining,
+          remaining_percent: best.remaining_percent,
+        }
+      : null;
+    b.overall_remaining_percent =
+      b.total_limit > 0 ? Math.round((b.active_remaining / b.total_limit) * 1000) / 10 : 0;
+    return b;
+  });
+
   res.json({
     counts,
     tokens: {
@@ -207,6 +347,7 @@ app.get('/api/summary', (_req, res) => {
           has_api_key: bestAvailable.has_api_key,
         }
       : null,
+    models_overview: modelsOverview,
   });
 });
 
@@ -506,9 +647,101 @@ app.post('/api/accounts/:id/reset-quota', (req, res) => {
   ).run(nowIso, existing.id);
 
   db.prepare(
+    `UPDATE model_quotas
+     SET tokens_used = 0,
+         requests_used = 0,
+         status = 'active',
+         quota_reset_at = NULL,
+         updated_at = ?
+     WHERE account_id = ?`
+  ).run(nowIso, existing.id);
+
+  db.prepare(
     `INSERT INTO usage_logs (account_id, source, model, prompt_tokens, output_tokens, total_tokens, requests_delta, status_code, latency_ms, note, created_at)
      VALUES (?, 'reset', '', 0, 0, 0, 0, 200, 0, ?, ?)`
-  ).run(existing.id, 'Manual quota reset', nowIso);
+  ).run(existing.id, 'Manual quota reset (all models)', nowIso);
+
+  res.json(formatAccount(getAccountRow(existing.id)));
+});
+
+// --- Per-Model Quota Management ---
+app.post('/api/accounts/:id/models', (req, res) => {
+  const existing = getAccountRow(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  const body = req.body || {};
+  const modelId = String(body.model_id || '').trim();
+  if (!modelId) {
+    return res.status(400).json({ error: 'Model ID is required.' });
+  }
+  const nowIso = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO model_quotas (
+       account_id, model_id, display_name, status,
+       token_limit, tokens_used, requests_limit, requests_used,
+       quota_window_hours, quota_reset_at, updated_at
+     ) VALUES (?, ?, ?, 'active', ?, 0, ?, 0, ?, NULL, ?)
+     ON CONFLICT(account_id, model_id) DO UPDATE SET
+       display_name = excluded.display_name,
+       token_limit = excluded.token_limit,
+       requests_limit = excluded.requests_limit,
+       quota_window_hours = excluded.quota_window_hours,
+       updated_at = excluded.updated_at`
+  ).run(
+    existing.id,
+    modelId,
+    String(body.display_name || modelId).trim(),
+    Math.max(0, Number(body.token_limit ?? existing.token_limit ?? 1000000)),
+    Math.max(0, Number(body.requests_limit ?? existing.requests_limit ?? 100)),
+    Number(body.quota_window_hours) > 0
+      ? Number(body.quota_window_hours)
+      : Number(existing.quota_window_hours) || 5,
+    nowIso
+  );
+
+  res.status(201).json(formatAccount(getAccountRow(existing.id)));
+});
+
+app.delete('/api/accounts/:id/models/:modelQuotaId', (req, res) => {
+  const existing = getAccountRow(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  db.prepare('DELETE FROM model_quotas WHERE id = ? AND account_id = ?').run(
+    Number(req.params.modelQuotaId),
+    existing.id
+  );
+  res.json(formatAccount(getAccountRow(existing.id)));
+});
+
+app.post('/api/accounts/:id/models/:modelQuotaId/reset', (req, res) => {
+  const existing = getAccountRow(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  const mq = db
+    .prepare('SELECT * FROM model_quotas WHERE id = ? AND account_id = ?')
+    .get(Number(req.params.modelQuotaId), existing.id);
+  if (!mq) {
+    return res.status(404).json({ error: 'Model quota not found.' });
+  }
+
+  const nowIso = new Date().toISOString();
+  db.prepare(
+    `UPDATE model_quotas
+     SET tokens_used = 0,
+         requests_used = 0,
+         status = 'active',
+         quota_reset_at = NULL,
+         updated_at = ?
+     WHERE id = ?`
+  ).run(nowIso, mq.id);
+
+  db.prepare(
+    `INSERT INTO usage_logs (account_id, source, model, prompt_tokens, output_tokens, total_tokens, requests_delta, status_code, latency_ms, note, created_at)
+     VALUES (?, 'reset', ?, 0, 0, 0, 0, 200, 0, ?, ?)`
+  ).run(existing.id, mq.model_id, `Reset quota for ${mq.model_id}`, nowIso);
 
   res.json(formatAccount(getAccountRow(existing.id)));
 });

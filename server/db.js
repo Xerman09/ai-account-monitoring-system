@@ -61,9 +61,102 @@ db.exec(`
     FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS model_quotas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id INTEGER NOT NULL,
+    model_id TEXT NOT NULL,
+    display_name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active',
+    token_limit INTEGER NOT NULL DEFAULT 1000000,
+    tokens_used INTEGER NOT NULL DEFAULT 0,
+    requests_limit INTEGER NOT NULL DEFAULT 100,
+    requests_used INTEGER NOT NULL DEFAULT 0,
+    quota_window_hours REAL NOT NULL DEFAULT 5,
+    quota_reset_at TEXT DEFAULT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(account_id, model_id),
+    FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_usage_logs_account_id ON usage_logs(account_id);
   CREATE INDEX IF NOT EXISTS idx_usage_logs_created_at ON usage_logs(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_model_quotas_account_id ON model_quotas(account_id);
 `);
+
+export const DEFAULT_TRACKED_MODELS = [
+  { model_id: 'gemini-2.5-pro', display_name: 'Gemini 2.5 Pro', token_limit: 1000000, requests_limit: 100 },
+  { model_id: 'gemini-2.5-flash', display_name: 'Gemini 2.5 Flash', token_limit: 1000000, requests_limit: 500 },
+  { model_id: 'gemini-2.0-flash', display_name: 'Gemini 2.0 Flash', token_limit: 1000000, requests_limit: 1500 },
+];
+
+export function seedDefaultModelQuotas(accountRow, customModels = null) {
+  if (!accountRow) return;
+  const existingCount = db
+    .prepare('SELECT COUNT(*) AS cnt FROM model_quotas WHERE account_id = ?')
+    .get(accountRow.id)?.cnt;
+  if (Number(existingCount) > 0) return;
+
+  const nowIso = new Date().toISOString();
+  const windowHours = Number(accountRow.quota_window_hours) || 5;
+  const modelsToSeed =
+    Array.isArray(customModels) && customModels.length > 0
+      ? customModels
+      : DEFAULT_TRACKED_MODELS;
+
+  const stmt = db.prepare(`
+    INSERT OR IGNORE INTO model_quotas (
+      account_id, model_id, display_name, status,
+      token_limit, tokens_used, requests_limit, requests_used,
+      quota_window_hours, quota_reset_at, updated_at
+    ) VALUES (?, ?, ?, 'active', ?, 0, ?, 0, ?, NULL, ?)
+  `);
+
+  for (const m of modelsToSeed) {
+    const modelId = String(m.model_id || m.id || '').trim();
+    if (!modelId) continue;
+    stmt.run(
+      accountRow.id,
+      modelId,
+      String(m.display_name || m.displayName || modelId).trim(),
+      Math.max(0, Number(m.token_limit || m.inputTokenLimit || accountRow.token_limit || 1000000)),
+      Math.max(0, Number(m.requests_limit || accountRow.requests_limit || 100)),
+      Number(m.quota_window_hours) > 0 ? Number(m.quota_window_hours) : windowHours,
+      nowIso
+    );
+  }
+}
+
+export function formatModelQuota(m) {
+  const tokenLimit = Math.max(0, Number(m.token_limit) || 0);
+  const tokensUsed = Math.max(0, Number(m.tokens_used) || 0);
+  const tokensRemaining = Math.max(0, tokenLimit - tokensUsed);
+  const tokenUsagePercent =
+    tokenLimit > 0 ? Math.min(100, Math.round((tokensUsed / tokenLimit) * 1000) / 10) : 0;
+  const remainingPercent = Math.max(0, Math.round((100 - tokenUsagePercent) * 10) / 10);
+
+  const requestsLimit = Math.max(0, Number(m.requests_limit) || 0);
+  const requestsUsed = Math.max(0, Number(m.requests_used) || 0);
+  const requestsRemaining = Math.max(0, requestsLimit - requestsUsed);
+
+  return {
+    id: m.id,
+    account_id: m.account_id,
+    model_id: m.model_id,
+    display_name: m.display_name || m.model_id,
+    status: m.status || 'active',
+    token_limit: tokenLimit,
+    tokens_used: tokensUsed,
+    tokens_remaining: tokensRemaining,
+    token_usage_percent: tokenUsagePercent,
+    remaining_percent: remainingPercent,
+    requests_limit: requestsLimit,
+    requests_used: requestsUsed,
+    requests_remaining: requestsRemaining,
+    quota_window_hours: Number(m.quota_window_hours) || 5,
+    quota_reset_at: m.quota_reset_at || null,
+    updated_at: m.updated_at,
+  };
+}
 
 export function maskApiKey(key) {
   if (!key || typeof key !== 'string') return '';
@@ -114,6 +207,19 @@ export function processAutoResets() {
     updateStmt.run(nowIso, acc.id);
     insertLogStmt.run(acc.id, 'Auto-reset triggered after quota window expired', nowIso);
   }
+
+  // Also auto-reset any individual model quotas whose window has expired
+  db.prepare(
+    `UPDATE model_quotas
+     SET tokens_used = 0,
+         requests_used = 0,
+         status = 'active',
+         quota_reset_at = NULL,
+         updated_at = ?
+     WHERE quota_reset_at IS NOT NULL
+       AND quota_reset_at <= ?
+       AND status IN ('active', 'cooldown', 'exhausted')`
+  ).run(nowIso, nowIso);
 }
 
 export function formatAccount(row) {
@@ -136,6 +242,17 @@ export function formatAccount(row) {
     if (!Number.isNaN(renewalMs)) {
       daysUntilRenewal = Math.ceil((renewalMs - Date.now()) / (1000 * 60 * 60 * 24));
     }
+  }
+
+  let modelRows = db
+    .prepare('SELECT * FROM model_quotas WHERE account_id = ? ORDER BY id ASC')
+    .all(row.id);
+
+  if (modelRows.length === 0) {
+    seedDefaultModelQuotas(row);
+    modelRows = db
+      .prepare('SELECT * FROM model_quotas WHERE account_id = ? ORDER BY id ASC')
+      .all(row.id);
   }
 
   return {
@@ -174,6 +291,7 @@ export function formatAccount(row) {
           .filter(Boolean)
       : [],
     notes: row.notes || '',
+    models: modelRows.map(formatModelQuota),
     created_at: row.created_at,
     updated_at: row.updated_at,
   };

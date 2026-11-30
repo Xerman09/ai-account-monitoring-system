@@ -23,6 +23,12 @@ export const api = {
   logUsage: (id, payload) =>
     request(`/api/accounts/${id}/log-usage`, { method: 'POST', body: JSON.stringify(payload) }),
   resetQuota: (id) => request(`/api/accounts/${id}/reset-quota`, { method: 'POST' }),
+  addAccountModel: (id, payload) =>
+    request(`/api/accounts/${id}/models`, { method: 'POST', body: JSON.stringify(payload) }),
+  deleteAccountModel: (id, modelQuotaId) =>
+    request(`/api/accounts/${id}/models/${modelQuotaId}`, { method: 'DELETE' }),
+  resetAccountModel: (id, modelQuotaId) =>
+    request(`/api/accounts/${id}/models/${modelQuotaId}/reset`, { method: 'POST' }),
   healthCheck: (id) => request(`/api/accounts/${id}/health-check`, { method: 'POST' }),
   testPrompt: (id, payload) =>
     request(`/api/accounts/${id}/test-prompt`, { method: 'POST', body: JSON.stringify(payload) }),
