@@ -22,6 +22,7 @@ import ImportExportModal from './components/ImportExportModal.jsx';
 import ProxyGuideTab from './components/ProxyGuideTab.jsx';
 import ConfirmModal from './components/ConfirmModal.jsx';
 import ApiKeyHelpModal from './components/ApiKeyHelpModal.jsx';
+import ModelsOverviewTab from './components/ModelsOverviewTab.jsx';
 
 const STATUS_META = {
   active: { label: 'Active', dot: 'bg-emerald-400', text: 'text-emerald-400' },
@@ -77,6 +78,9 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [loggingAccount, setLoggingAccount] = useState(null);
   const [logDefaultCooldown, setLogDefaultCooldown] = useState(false);
+  const [logDefaultModel, setLogDefaultModel] = useState('');
+  const [addingModelAccountId, setAddingModelAccountId] = useState(null);
+  const [newModelId, setNewModelId] = useState('');
   const [showImportExport, setShowImportExport] = useState(false);
   const [showKeyHelp, setShowKeyHelp] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(null);
@@ -200,6 +204,22 @@ export default function App() {
   const handleResetQuota = async (acc) => {
     await api.resetQuota(acc.id);
     showToast(`Quota reset for "${acc.label}"`, 'success');
+    await fetchAll(true);
+  };
+
+  const handleResetSingleModel = async (accountId, modelQuotaId, modelName) => {
+    await api.resetAccountModel(accountId, modelQuotaId);
+    showToast(`Reset quota for ${modelName}`, 'success');
+    await fetchAll(true);
+  };
+
+  const handleAddModel = async (accountId) => {
+    const trimmed = newModelId.trim();
+    if (!trimmed) return;
+    await api.addAccountModel(accountId, { model_id: trimmed, display_name: trimmed });
+    setNewModelId('');
+    setAddingModelAccountId(null);
+    showToast(`Tracking ${trimmed}`, 'success');
     await fetchAll(true);
   };
 
@@ -477,6 +497,7 @@ export default function App() {
           >
             {[
               { id: 'accounts', label: 'Accounts', count: accounts.length },
+              { id: 'models', label: 'Models', count: summary?.models_overview?.length ?? 0 },
               { id: 'logs', label: 'Activity', count: logs.length },
               { id: 'proxy', label: 'Proxy', count: null },
             ].map((tab) => {
@@ -771,6 +792,114 @@ export default function App() {
                           </div>
                         </dl>
 
+                        {/* Per-Model Quota Breakdown (Antigravity-style) */}
+                        <div className="space-y-2 border-t border-zinc-800/80 pt-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                              Model Quotas
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddingModelAccountId(
+                                  addingModelAccountId === acc.id ? null : acc.id
+                                );
+                                setNewModelId('');
+                              }}
+                              className="text-[11px] font-mono text-zinc-400 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-300 rounded px-1"
+                            >
+                              {addingModelAccountId === acc.id ? 'Cancel' : '+ Model'}
+                            </button>
+                          </div>
+
+                          {addingModelAccountId === acc.id && (
+                            <div className="flex gap-1.5">
+                              <input
+                                type="text"
+                                placeholder="e.g. gemini-2.5-flash-lite"
+                                value={newModelId}
+                                onChange={(e) => setNewModelId(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleAddModel(acc.id);
+                                  }
+                                }}
+                                className="flex-1 rounded border border-zinc-700 bg-[#09090b] px-2.5 py-1 font-mono text-xs text-zinc-100 placeholder-zinc-500 focus-visible:outline-none focus-visible:border-zinc-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleAddModel(acc.id)}
+                                className="rounded bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-950 hover:bg-white"
+                              >
+                                Add
+                              </button>
+                            </div>
+                          )}
+
+                          <div className="space-y-2">
+                            {(acc.models || []).map((m) => {
+                              const mCountdown = formatCountdown(m.quota_reset_at, nowMs);
+                              const mDot =
+                                m.status === 'active'
+                                  ? 'bg-emerald-400'
+                                  : m.status === 'cooldown'
+                                    ? 'bg-amber-400'
+                                    : 'bg-red-500';
+                              return (
+                                <div key={m.id} className="space-y-1">
+                                  <div className="flex items-center justify-between gap-2 text-xs">
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${mDot}`} />
+                                      <span className="text-zinc-200 truncate font-medium">
+                                        {m.display_name || m.model_id}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums shrink-0">
+                                      {mCountdown && (
+                                        <span className="text-amber-400">{mCountdown}</span>
+                                      )}
+                                      <span className="text-zinc-200">{m.remaining_percent}%</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setLogDefaultCooldown(false);
+                                          setLogDefaultModel(m.model_id);
+                                          setLoggingAccount(acc);
+                                        }}
+                                        title={`Log usage for ${m.model_id}`}
+                                        className="rounded px-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                                      >
+                                        +
+                                      </button>
+                                      {m.tokens_used > 0 || m.status !== 'active' ? (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleResetSingleModel(acc.id, m.id, m.model_id)
+                                          }
+                                          title={`Reset ${m.model_id}`}
+                                          className="rounded px-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                                        >
+                                          ↺
+                                        </button>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                  <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-800">
+                                    <div
+                                      className={`h-full transition-all duration-300 ${getRemainingBarColor(
+                                        m.remaining_percent
+                                      )}`}
+                                      style={{ width: `${m.remaining_percent}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
                         {/* Optional Tags & Notes */}
                         {(acc.tags?.length > 0 || acc.notes) && (
                           <div className="space-y-1.5">
@@ -799,6 +928,7 @@ export default function App() {
                           type="button"
                           onClick={() => {
                             setLogDefaultCooldown(false);
+                            setLogDefaultModel('');
                             setLoggingAccount(acc);
                           }}
                           className={`inline-flex min-h-[40px] sm:min-h-[30px] items-center gap-1.5 rounded-md bg-zinc-100 px-2.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-white transition ${FOCUS_RING}`}
@@ -809,6 +939,7 @@ export default function App() {
                           type="button"
                           onClick={() => {
                             setLogDefaultCooldown(true);
+                            setLogDefaultModel('');
                             setLoggingAccount(acc);
                           }}
                           className={`inline-flex min-h-[40px] sm:min-h-[30px] items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-amber-500/50 hover:text-amber-300 transition ${FOCUS_RING}`}
@@ -842,7 +973,22 @@ export default function App() {
           </div>
         )}
 
-        {/* TAB 2: ACTIVITY LOGS */}
+        {/* TAB 2: MODELS (Per-Model Fleet Overview) */}
+        {activeTab === 'models' && (
+          <ModelsOverviewTab
+            modelsOverview={summary?.models_overview || []}
+            accounts={accounts}
+            nowMs={nowMs}
+            onLogForModel={(acc, modelId) => {
+              setLogDefaultCooldown(false);
+              setLogDefaultModel(modelId);
+              setLoggingAccount(acc);
+            }}
+            onResetModel={handleResetSingleModel}
+          />
+        )}
+
+        {/* TAB 3: ACTIVITY LOGS */}
         {activeTab === 'logs' && (
           <div className="space-y-3">
             {logs.length === 0 ? (
@@ -968,7 +1114,11 @@ export default function App() {
         <LogUsageModal
           account={loggingAccount}
           defaultCooldown={logDefaultCooldown}
-          onClose={() => setLoggingAccount(null)}
+          defaultModel={logDefaultModel}
+          onClose={() => {
+            setLoggingAccount(null);
+            setLogDefaultModel('');
+          }}
           onSubmit={handleLogUsage}
         />
       )}
