@@ -84,9 +84,12 @@ db.exec(`
 `);
 
 export const DEFAULT_TRACKED_MODELS = [
-  { model_id: 'gemini-2.5-pro', display_name: 'Gemini 2.5 Pro', token_limit: 1000000, requests_limit: 100 },
-  { model_id: 'gemini-2.5-flash', display_name: 'Gemini 2.5 Flash', token_limit: 1000000, requests_limit: 500 },
-  { model_id: 'gemini-2.0-flash', display_name: 'Gemini 2.0 Flash', token_limit: 1000000, requests_limit: 1500 },
+  { model_id: 'gemini-3.1-pro-high', display_name: 'Gemini 3.1 Pro (High)', token_limit: 1000000, requests_limit: 100 },
+  { model_id: 'gemini-3.1-pro-low', display_name: 'Gemini 3.1 Pro (Low)', token_limit: 1000000, requests_limit: 150 },
+  { model_id: 'gemini-3-flash', display_name: 'Gemini 3 Flash', token_limit: 1000000, requests_limit: 300 },
+  { model_id: 'claude-sonnet-4-6', display_name: 'Claude Sonnet 4.6', token_limit: 1000000, requests_limit: 100 },
+  { model_id: 'claude-opus-4-6', display_name: 'Claude Opus 4.6', token_limit: 1000000, requests_limit: 50 },
+  { model_id: 'gpt-oss-120b', display_name: 'GPT-OSS 120B', token_limit: 1000000, requests_limit: 200 },
 ];
 
 export function seedDefaultModelQuotas(accountRow, customModels = null) {

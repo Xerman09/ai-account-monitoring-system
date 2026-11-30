@@ -29,6 +29,13 @@ export const api = {
     request(`/api/accounts/${id}/models/${modelQuotaId}`, { method: 'DELETE' }),
   resetAccountModel: (id, modelQuotaId) =>
     request(`/api/accounts/${id}/models/${modelQuotaId}/reset`, { method: 'POST' }),
+  applyAntigravityModels: (id) =>
+    request(`/api/accounts/${id}/models/apply-antigravity`, { method: 'POST' }),
+  setModelQuota: (id, modelQuotaId, payload) =>
+    request(`/api/accounts/${id}/models/${modelQuotaId}/set-quota`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   healthCheck: (id) => request(`/api/accounts/${id}/health-check`, { method: 'POST' }),
   testPrompt: (id, payload) =>
     request(`/api/accounts/${id}/test-prompt`, { method: 'POST', body: JSON.stringify(payload) }),

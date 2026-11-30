@@ -10,6 +10,7 @@ import {
   processAutoResets,
   computeNextResetIso,
   seedDefaultModelQuotas,
+  DEFAULT_TRACKED_MODELS,
 } from './db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -742,6 +743,104 @@ app.post('/api/accounts/:id/models/:modelQuotaId/reset', (req, res) => {
     `INSERT INTO usage_logs (account_id, source, model, prompt_tokens, output_tokens, total_tokens, requests_delta, status_code, latency_ms, note, created_at)
      VALUES (?, 'reset', ?, 0, 0, 0, 0, 200, 0, ?, ?)`
   ).run(existing.id, mq.model_id, `Reset quota for ${mq.model_id}`, nowIso);
+
+  res.json(formatAccount(getAccountRow(existing.id)));
+});
+
+// Apply full Antigravity model lineup to an account
+app.post('/api/accounts/:id/models/apply-antigravity', (req, res) => {
+  const existing = getAccountRow(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  const nowIso = new Date().toISOString();
+  const windowHours = Number(existing.quota_window_hours) || 5;
+  const stmt = db.prepare(`
+    INSERT OR IGNORE INTO model_quotas (
+      account_id, model_id, display_name, status,
+      token_limit, tokens_used, requests_limit, requests_used,
+      quota_window_hours, quota_reset_at, updated_at
+    ) VALUES (?, ?, ?, 'active', ?, 0, ?, 0, ?, NULL, ?)
+  `);
+  for (const m of DEFAULT_TRACKED_MODELS) {
+    stmt.run(existing.id, m.model_id, m.display_name, m.token_limit, m.requests_limit, windowHours, nowIso);
+  }
+  res.json(formatAccount(getAccountRow(existing.id)));
+});
+
+// Directly sync a model's remaining % (Antigravity-style quota sync)
+app.post('/api/accounts/:id/models/:modelQuotaId/set-quota', (req, res) => {
+  const existing = getAccountRow(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Account not found.' });
+  }
+  const mq = db
+    .prepare('SELECT * FROM model_quotas WHERE id = ? AND account_id = ?')
+    .get(Number(req.params.modelQuotaId), existing.id);
+  if (!mq) {
+    return res.status(404).json({ error: 'Model quota not found.' });
+  }
+
+  const body = req.body || {};
+  const remainingPct = Math.min(100, Math.max(0, Number(body.remaining_percent ?? 100)));
+  const tokenLimit = Math.max(1, Number(mq.token_limit) || 1000000);
+  const nextTokensUsed = Math.round(tokenLimit * ((100 - remainingPct) / 100));
+  const nowIso = new Date().toISOString();
+
+  let nextStatus = 'active';
+  if (body.mark_cooldown) {
+    nextStatus = 'cooldown';
+  } else if (remainingPct <= 0) {
+    nextStatus = 'exhausted';
+  }
+
+  let nextResetAt = mq.quota_reset_at;
+  if (remainingPct >= 100 && !body.mark_cooldown) {
+    nextResetAt = null;
+  } else if (Number(body.reset_in_minutes) > 0) {
+    nextResetAt = new Date(Date.now() + Number(body.reset_in_minutes) * 60 * 1000).toISOString();
+  } else if (!nextResetAt) {
+    nextResetAt = computeNextResetIso(mq.quota_window_hours || 5);
+  }
+
+  db.prepare(
+    `UPDATE model_quotas
+     SET tokens_used = ?,
+         status = ?,
+         quota_reset_at = ?,
+         updated_at = ?
+     WHERE id = ?`
+  ).run(nextTokensUsed, nextStatus, nextResetAt, nowIso, mq.id);
+
+  // Sync account-level tokens_used to reflect average usage across tracked models if requested
+  const allModels = db
+    .prepare('SELECT token_limit, tokens_used FROM model_quotas WHERE account_id = ?')
+    .all(existing.id);
+  if (allModels.length > 0) {
+    const avgUsedRatio =
+      allModels.reduce(
+        (acc, row) => acc + (Number(row.token_limit) > 0 ? Number(row.tokens_used) / Number(row.token_limit) : 0),
+        0
+      ) / allModels.length;
+    const syncedAccountUsed = Math.round((Number(existing.token_limit) || 1000000) * avgUsedRatio);
+    db.prepare('UPDATE accounts SET tokens_used = ?, updated_at = ? WHERE id = ?').run(
+      syncedAccountUsed,
+      nowIso,
+      existing.id
+    );
+  }
+
+  db.prepare(
+    `INSERT INTO usage_logs (account_id, source, model, prompt_tokens, output_tokens, total_tokens, requests_delta, status_code, latency_ms, note, created_at)
+     VALUES (?, 'manual', ?, 0, 0, ?, 0, ?, 0, ?, ?)`
+  ).run(
+    existing.id,
+    mq.model_id,
+    Math.max(0, nextTokensUsed - (Number(mq.tokens_used) || 0)),
+    nextStatus === 'cooldown' ? 429 : 200,
+    body.note || `Synced ${mq.display_name || mq.model_id} to ${remainingPct}% remaining`,
+    nowIso
+  );
 
   res.json(formatAccount(getAccountRow(existing.id)));
 });
