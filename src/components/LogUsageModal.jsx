@@ -13,7 +13,17 @@ const COOLDOWN_PRESETS = [
 const INPUT_CLS =
   'w-full rounded-md border border-zinc-800 bg-[#09090b] px-3 py-2 text-sm text-zinc-100 placeholder-zinc-500 focus-visible:outline-none focus-visible:border-zinc-500 focus-visible:ring-2 focus-visible:ring-zinc-400/30';
 
-export default function LogUsageModal({ account, defaultCooldown = false, onClose, onSubmit }) {
+export default function LogUsageModal({
+  account,
+  defaultCooldown = false,
+  defaultModel = '',
+  onClose,
+  onSubmit,
+}) {
+  const trackedModels = account.models || [];
+  const [selectedModel, setSelectedModel] = useState(
+    defaultModel || trackedModels[0]?.model_id || account.preferred_model || 'gemini-2.5-pro'
+  );
   const [totalTokens, setTotalTokens] = useState(defaultCooldown ? 0 : 50000);
   const [requestsDelta, setRequestsDelta] = useState(defaultCooldown ? 0 : 1);
   const [markCooldown, setMarkCooldown] = useState(defaultCooldown);
@@ -30,6 +40,7 @@ export default function LogUsageModal({ account, defaultCooldown = false, onClos
     setError('');
     try {
       await onSubmit(account.id, {
+        model: selectedModel.trim() || account.preferred_model,
         total_tokens: Number(totalTokens) || 0,
         requests_delta: Number(requestsDelta) || 0,
         mark_cooldown: markCooldown,
@@ -84,6 +95,36 @@ export default function LogUsageModal({ account, defaultCooldown = false, onClos
               {error}
             </div>
           )}
+
+          {/* Target Model Selector */}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="log-model" className="text-xs font-medium text-zinc-300">
+              Model
+            </label>
+            {trackedModels.length > 0 ? (
+              <select
+                id="log-model"
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                className={`${INPUT_CLS} font-mono text-xs`}
+              >
+                {trackedModels.map((m) => (
+                  <option key={m.id} value={m.model_id}>
+                    {m.display_name || m.model_id} ({m.remaining_percent}% left)
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id="log-model"
+                type="text"
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                placeholder="gemini-2.5-pro"
+                className={`${INPUT_CLS} font-mono text-xs`}
+              />
+            )}
+          </div>
 
           <div className="space-y-3">
             <div className="flex flex-col gap-1.5">
